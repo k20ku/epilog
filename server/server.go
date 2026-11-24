@@ -27,6 +27,50 @@ type grpcServer struct {
 
 var _ api.LogServiceServer = (*grpcServer)(nil)
 
+func NewGRPCServer(config *Config, ops ...grpc.ServerOption) (
+	*grpc.Server,
+	error,
+) {
+	// logging
+	logger := config.Logger
+	opts := []logging.Option{
+		logging.WithDurationField(
+			logging.DurationToDurationField,
+		),
+	}
+
+	ops = append(ops,
+		grpc.ChainStreamInterceptor(
+			grpcauth.StreamServerInterceptor(authenticate),
+			logging.StreamServerInterceptor(
+				InterceptorLogger(logger), opts...,
+			),
+		),
+		grpc.ChainUnaryInterceptor(
+			grpcauth.UnaryServerInterceptor(authenticate),
+			logging.UnaryServerInterceptor(
+				InterceptorLogger(logger),
+				opts...,
+			),
+		),
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+	)
+	gsrv := grpc.NewServer(ops...)
+	srv, err := newgrpcServer(config)
+	if err != nil {
+		return nil, fmt.Errorf("new gRPC Server: %w", err)
+	}
+	api.RegisterLogServiceServer(gsrv, srv)
+	return gsrv, nil
+}
+
+// InterceptorLogger adapts slog logger to interceptor logger.
+func InterceptorLogger(l *slog.Logger) logging.Logger {
+	return logging.LoggerFunc(func(ctx context.Context, lvl logging.Level, msg string, fields ...any) {
+		l.Log(ctx, slog.Level(lvl), msg, fields...)
+	})
+}
+
 // authenticate is an interceptor that reads the subject out of the client's cert
 // and write it to the RPC's context.
 // With this interceptor, you can intercept and modify the execution
@@ -66,50 +110,6 @@ func subject(ctx context.Context) string {
 }
 
 type subjectContextKey struct{}
-
-// InterceptorLogger adapts slog logger to interceptor logger.
-func InterceptorLogger(l *slog.Logger) logging.Logger {
-	return logging.LoggerFunc(func(ctx context.Context, lvl logging.Level, msg string, fields ...any) {
-		l.Log(ctx, slog.Level(lvl), msg, fields...)
-	})
-}
-
-func NewGRPCServer(config *Config, ops ...grpc.ServerOption) (
-	*grpc.Server,
-	error,
-) {
-	// logging
-	logger := config.Logger
-	opts := []logging.Option{
-		logging.WithDurationField(
-			logging.DurationToDurationField,
-		),
-	}
-
-	ops = append(ops,
-		grpc.ChainStreamInterceptor(
-			grpcauth.StreamServerInterceptor(authenticate),
-			logging.StreamServerInterceptor(
-				InterceptorLogger(logger), opts...,
-			),
-		),
-		grpc.ChainUnaryInterceptor(
-			grpcauth.UnaryServerInterceptor(authenticate),
-			logging.UnaryServerInterceptor(
-				InterceptorLogger(logger),
-				opts...,
-			),
-		),
-		grpc.StatsHandler(otelgrpc.NewServerHandler()),
-	)
-	gsrv := grpc.NewServer(ops...)
-	srv, err := newgrpcServer(config)
-	if err != nil {
-		return nil, fmt.Errorf("new gRPC Server: %w", err)
-	}
-	api.RegisterLogServiceServer(gsrv, srv)
-	return gsrv, nil
-}
 
 func newgrpcServer(config *Config) (srv *grpcServer, err error) {
 	srv = &grpcServer{
