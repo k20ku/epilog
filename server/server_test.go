@@ -166,7 +166,7 @@ func clientSetupTest(t *testing.T, fn func(*Config)) (
 }
 
 func TestServer(t *testing.T) {
-	senarios := map[string]func(
+	scenarios := map[string]func(
 		t *testing.T,
 		clientList *serviceClientList,
 		config *Config,
@@ -177,8 +177,8 @@ func TestServer(t *testing.T) {
 		"test unauthorized client":                           testUnauthorized,
 	}
 
-	for senario, fn := range senarios {
-		t.Run(senario, func(t *testing.T) {
+	for scenario, fn := range scenarios {
+		t.Run(scenario, func(t *testing.T) {
 			clientList, config, teardown := clientSetupTest(t, nil)
 			t.Cleanup(teardown)
 			fn(t, clientList, config)
@@ -215,6 +215,7 @@ func testUnauthorized(t *testing.T, clientList *serviceClientList, config *Confi
 	{
 		// produce
 		produceStream, err := nobodyClient.ProduceStream(ctx)
+		require.NoError(t, err, "nobady client produce stream failed")
 		_, err = produceStream.Recv()
 		require.Error(t, err, "unauthed produceStream recv is not error")
 		require.Equal(
@@ -229,6 +230,7 @@ func testUnauthorized(t *testing.T, clientList *serviceClientList, config *Confi
 			ctx,
 			&api.ConsumeStreamRequest{Offset: 0},
 		)
+		require.NoError(t, err, "nobady client consume stream failed")
 		_, err = consumeStream.Recv()
 		require.Error(t, err, "unauthed consumeStream recv shuold return err")
 		require.Equal(
@@ -244,7 +246,7 @@ func testProduceConsume(t *testing.T, clientList *serviceClientList, config *Con
 	ctx := context.Background()
 
 	want := &api.Record{
-		Value: []byte("Hello Proglog"),
+		Value: []byte("Hello World"),
 	}
 
 	client := clientList.AdminClient

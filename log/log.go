@@ -42,7 +42,7 @@ func NewLog(dir string, c Config) (*Log, error) {
 	}
 
 	if err := l.setup(); err != nil {
-		return nil, fmt.Errorf("failed to setup log: %v", err)
+		return nil, fmt.Errorf("failed to setup log: %w", err)
 	}
 
 	return l, nil
@@ -76,7 +76,7 @@ func loadBaseOffsets(dir string) ([]uint64, error) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf(
-			"failed to read dir(%s) to load the base offsets: %v",
+			"failed to read dir(%s) to load the base offsets: %w",
 			dir, err,
 		)
 	}
@@ -113,13 +113,13 @@ func (l *Log) buildSegments(baseOffsets []uint64) error {
 		if i < len(baseOffsets)-1 {
 			s, err := newSegment(l.Dir, baseOffset, l.Config)
 			if err != nil {
-				return fmt.Errorf("log building intermediate segment: %v", err)
+				return fmt.Errorf("log building intermediate segment: %w", err)
 			}
 			l.segments = append(l.segments, s)
 		} else {
 			if err := l.appendSegment(baseOffset); err != nil {
 				return fmt.Errorf(
-					"log building last segments: %v", err,
+					"log building last segments: %w", err,
 				)
 			}
 		}
@@ -134,7 +134,7 @@ func (l *Log) appendSegment(baseOffset uint64) error {
 	s, err := newSegmentChecked(l.Dir, baseOffset, l.Config)
 	if err != nil {
 		return fmt.Errorf(
-			"log failed to new segment (baseOffset: %d): %v",
+			"log failed to new segment (baseOffset: %d): %w",
 			baseOffset, err)
 	}
 	l.segments = append(l.segments, s)
@@ -149,7 +149,7 @@ func (l *Log) Append(record *api.Record) (off uint64, err error) {
 
 	off, err = l.activeSegment.Append(record)
 	if err != nil {
-		return 0, fmt.Errorf("log failed to append: %v", err)
+		return 0, fmt.Errorf("log failed to append: %w", err)
 	}
 	if l.activeSegment.IsMaxed() {
 		if err := l.activeSegment.Sync(); err != nil {
@@ -209,7 +209,7 @@ func (l *Log) Close() error {
 	for _, s := range l.segments {
 		if err := s.Close(); err != nil {
 			return fmt.Errorf(
-				"log closing losing segment at base offset %d: %v",
+				"log closing losing segment at base offset %d: %w",
 				s.baseOffset, err)
 		}
 	}
@@ -225,7 +225,7 @@ func (l *Log) Sync() error {
 	defer l.mu.Unlock()
 	for _, s := range l.segments {
 		if err := s.Sync(); err != nil {
-			return fmt.Errorf("log sync: %v", err)
+			return fmt.Errorf("log sync: %w", err)
 		}
 	}
 	if err := dirSync(l.Dir); err != nil {
@@ -251,7 +251,7 @@ func (l *Log) Truncate(lowest uint64) error {
 				/// segments have already been deleted, Truncate exits with a partially
 				// applied state.
 				return fmt.Errorf(
-					"trancate baseOffset %d segment: %v",
+					"trancate baseOffset %d segment: %w",
 					baseOffset, err,
 				)
 			}
@@ -280,7 +280,7 @@ func (l *Log) Remove() error {
 	return nil
 }
 
-// Deprecated: Reset is intented only for tests. Prefer creating a new log.
+// Deprecated: Reset is intended only for tests. Prefer creating a new log.
 // Reset removes the log and then create a new log to replace it
 // https://github.com/travisjeffery/proglog/blob/ed8f516b128e4a95b2b48c5bc17d998a97b31a88/WriteALogPackage/internal/log/log.go#L151
 func (l *Log) Reset() error {

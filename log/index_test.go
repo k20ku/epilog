@@ -1,7 +1,6 @@
 package log
 
 import (
-	"io"
 	"os"
 	"testing"
 
@@ -44,7 +43,7 @@ func TestIndex(t *testing.T) {
 
 	// index and scanner should error when reading past existing entries
 	_, _, err = idx.Read(int64(len(entries)))
-	require.Error(t, io.EOF, "should return EOF error")
+	require.Error(t, err)
 	err = idx.Close()
 	require.NoError(t, err, "failed to close index")
 

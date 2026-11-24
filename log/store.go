@@ -36,7 +36,7 @@ type store struct {
 func newStore(f *os.File) (*store, error) {
 	fi, err := os.Stat(f.Name())
 	if err != nil {
-		return nil, fmt.Errorf("failed to init store: cannot get file size: %+v", err)
+		return nil, fmt.Errorf("failed to init store: cannot get file size: %w", err)
 	}
 
 	size := uint64(fi.Size())
@@ -55,11 +55,11 @@ func (s *store) Append(p []byte) (n uint64, pos uint64, err error) {
 	defer s.mu.Unlock()
 	pos = s.size
 	if err := binary.Write(s.buf, enc, uint64(len(p))); err != nil {
-		return 0, 0, fmt.Errorf("failed to write number of bytes: %+v", err)
+		return 0, 0, fmt.Errorf("failed to write number of bytes: %w", err)
 	}
 	w, err := s.buf.Write(p)
 	if err != nil {
-		return 0, 0, fmt.Errorf("failed to write bytes: %+v", err)
+		return 0, 0, fmt.Errorf("failed to write bytes: %w", err)
 	}
 	w += lenWidth
 	s.size += uint64(w)
@@ -132,7 +132,7 @@ func (s *store) LastPositionAbove(pos uint64) (lastPos uint64, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.buf.Flush(); err != nil {
-		return 0, fmt.Errorf("failed to flush buffer: %+v", err)
+		return 0, fmt.Errorf("failed to flush buffer: %w", err)
 	}
 	size_buf := make([]byte, lenWidth)
 	for {
@@ -144,7 +144,7 @@ func (s *store) LastPositionAbove(pos uint64) (lastPos uint64, err error) {
 			return pos, errStoreBroken
 		} else if err != nil {
 			return 0, fmt.Errorf(
-				"store failed to get last position above %d pos: %v", pos, err)
+				"store failed to get last position above %d pos: %w", pos, err)
 		}
 		size := enc.Uint64(size_buf)
 		b := make([]byte, size)

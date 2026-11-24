@@ -147,12 +147,12 @@ func (s *segment) Append(record *api.Record) (offset uint64, err error) {
 
 	p, err := proto.Marshal(record)
 	if err != nil {
-		return 0, fmt.Errorf("segment marshal record: %v", err)
+		return 0, fmt.Errorf("segment marshal record: %w", err)
 	}
 	// appends an entry to the store file
 	_, pos, err := s.store.Append(p)
 	if err != nil {
-		return 0, fmt.Errorf("segement append to store: %v", err)
+		return 0, fmt.Errorf("segement append to store: %w", err)
 	}
 	// after append to the store, then write the entry to the index file
 	// WARNING: If this index write failed while appending store is successful,
@@ -212,7 +212,7 @@ func (s *segment) IsMaxed() bool {
 
 func (s *segment) Remove() error {
 	if err := s.Close(); err != nil {
-		return fmt.Errorf("segment remove failed: %v", err)
+		return fmt.Errorf("segment remove failed: %w", err)
 	}
 	if err := os.Remove(s.index.Name()); err != nil {
 		return fmt.Errorf("segment failed to remove the index: %w", err)
@@ -242,14 +242,6 @@ func (s *segment) Sync() error {
 		return fmt.Errorf("segment failed to sync store: %w", err)
 	}
 	return nil
-}
-
-// returns max( x in ( x < j && x % k == 0 ) ).
-// it is used to make sure we stay under the use's disk capacity.
-// For example, nearestMultiples(j=9, k=4) == 8,
-// because 8 is multiples of 4 and 8 is the maximum greatest one that is <= 9
-func nearestMultiples(j, k uint64) uint64 {
-	return (j / k) * k
 }
 
 // The log call newSegment when it needs to add a new segment,

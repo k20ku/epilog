@@ -56,12 +56,12 @@ func newIndex(f *os.File, c Config) (*index, error) {
 	}
 	fi, err := f.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("init index failed to get file info: %+v", err)
+		return nil, fmt.Errorf("init index failed to get file info: %w", err)
 	}
 	idx.size = uint64(fi.Size())
 	maxIndexBytes := c.Segment.MaxIndexBytes
 	if err = f.Truncate(int64(maxIndexBytes)); err != nil {
-		return nil, fmt.Errorf("Truncate failed: %+v", err)
+		return nil, fmt.Errorf("Truncate failed: %w", err)
 	}
 	if idx.mmap, err = unix.Mmap(
 		int(f.Fd()),
@@ -70,7 +70,7 @@ func newIndex(f *os.File, c Config) (*index, error) {
 		unix.PROT_READ|unix.PROT_WRITE,
 		unix.MAP_SHARED,
 	); err != nil {
-		return nil, fmt.Errorf("mmap failed: %+v", err)
+		return nil, fmt.Errorf("mmap failed: %w", err)
 	}
 	return idx, nil
 }
@@ -84,10 +84,10 @@ func (i *index) Close() error {
 	}
 	// on closing, it truncates persisted file to the amount of data that is actually in it.
 	if err := i.file.Truncate(int64(i.size)); err != nil {
-		return fmt.Errorf("failed to truncate persisted file to its actual data size: %+v", err)
+		return fmt.Errorf("failed to truncate persisted file to its actual data size: %w", err)
 	}
 	if err := i.file.Close(); err != nil {
-		return fmt.Errorf("failed to close persisted file: %+v", err)
+		return fmt.Errorf("failed to close persisted file: %w", err)
 	}
 	return nil
 }
@@ -95,10 +95,10 @@ func (i *index) Close() error {
 func (i *index) Sync() error {
 	// sync data to persisted file synchronusly
 	if err := unix.Msync(i.mmap, unix.MS_SYNC); err != nil {
-		return fmt.Errorf("failed to sync data to index persisted file: %+v", err)
+		return fmt.Errorf("failed to sync data to index persisted file: %w", err)
 	}
 	if err := i.file.Sync(); err != nil {
-		return fmt.Errorf("failed to sync file to stable storage: %+v", err)
+		return fmt.Errorf("failed to sync file to stable storage: %w", err)
 	}
 	return nil
 }

@@ -93,8 +93,10 @@ gencert-client:
 
 # Code Quality
 golangci-lint:
-	@echo "installing golangci-lint"
-	@curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(GOBIN) v2.15.0
+	@if [ ! -f "$(GOBIN)/golangci-lint" ]; then \
+		@echo "installing golangci-lint"; \
+		@curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(GOBIN) v2.15.0; \
+	fi
 
 .PHONY: fmt 
 fmt: golangci-lint ## Format Code

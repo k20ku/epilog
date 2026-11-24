@@ -16,7 +16,7 @@ const (
 )
 
 func TestLogBasic(t *testing.T) {
-	senarios := map[string]func(
+	scenarios := map[string]func(
 		t *testing.T, lg *Log,
 	){
 		"append and read a record succeeds": testAppendRead,
@@ -26,8 +26,8 @@ func TestLogBasic(t *testing.T) {
 		"truncate":                          testTruncate,
 	}
 
-	for senario, fn := range senarios {
-		t.Run(senario, func(t *testing.T) {
+	for scenario, fn := range scenarios {
+		t.Run(scenario, func(t *testing.T) {
 			dir := t.TempDir()
 
 			c := Config{}
@@ -125,7 +125,7 @@ func testTruncate(t *testing.T, log *Log) {
 		record, err := log.Read(0)
 		require.Nil(t, record)
 		require.Error(t, err, "read truncated offset")
-		err, ok := errors.AsType[ErrOffsetOutOfRange](err)
+		_, ok := errors.AsType[ErrOffsetOutOfRange](err)
 		require.True(t, ok, "read offset 0 is not out of range")
 	}
 

@@ -21,11 +21,11 @@ func tempFile(t *testing.T, pattern string) (*os.File, error) {
 func openFile(name string) (file *os.File, size int64, err error) {
 	f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to open %s: %+v", name, err)
+		return nil, 0, fmt.Errorf("failed to open %s: %w", name, err)
 	}
 	fi, err := f.Stat()
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get file info of %s: %+v", name, err)
+		return nil, 0, fmt.Errorf("failed to get file info of %s: %w", name, err)
 	}
 	return f, fi.Size(), nil
 }

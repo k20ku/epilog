@@ -1,0 +1,38 @@
+# https://golangci-lint.run/docs/configuration/file/
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # bug check
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - bodyclose
+    - errorlint
+    # quality check
+    - gocritic
+    - revive
+    # complexity
+    - gocognit
+    - gocyclo
+    # style
+    - misspell
+    - whitespace
+
+  settings:
+    gocognit:
+      min-complexity: 30
+    gocyclo:
+      min-complexity: 30
+    misspell:
+      locale: US
+    revive:
+      confidence: 0.8
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
