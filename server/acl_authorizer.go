@@ -17,6 +17,7 @@ type aclAuthorizer struct {
 func NewACLAuthorizer(a *auth.Authorizer) Authorizer {
 	return &aclAuthorizer{a: a}
 }
+
 func (aclAuth *aclAuthorizer) Authorize(subject, action, object string) error {
 	err := aclAuth.a.Authorize(subject, action, object)
 	if err != nil {

@@ -3,8 +3,8 @@ package testutil
 import (
 	"testing"
 
-	api "github.com/k20ku/epilog/gen/go/log/v1"
 	"github.com/k20ku/epilog/config"
+	api "github.com/k20ku/epilog/gen/go/log/v1"
 	"github.com/k20ku/epilog/internal/testdata"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"

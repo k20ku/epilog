@@ -79,7 +79,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	if err := os.MkdirAll(dir, 0750); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		log.Fatal(err)
 	}
 	if err := run(dir, *n, *offset); err != nil {

@@ -137,7 +137,6 @@ func testTruncate(t *testing.T, log *Log) {
 }
 
 func TestLogConfig(t *testing.T) {
-
 	tests := map[string]struct {
 		MaxStoreBytes uint64
 		MaxIndexBytes uint64

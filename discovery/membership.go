@@ -3,10 +3,9 @@ package discovery
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"sync"
-
-	"log/slog"
 
 	"github.com/hashicorp/serf/serf"
 )

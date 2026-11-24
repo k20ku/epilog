@@ -12,11 +12,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	api "github.com/k20ku/epilog/gen/go/log/v1"
 	"github.com/k20ku/epilog/auth"
 	"github.com/k20ku/epilog/config"
-	"github.com/k20ku/epilog/log"
+	api "github.com/k20ku/epilog/gen/go/log/v1"
 	"github.com/k20ku/epilog/internal/testdata"
+	"github.com/k20ku/epilog/log"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
@@ -151,18 +151,18 @@ func clientSetupTest(t *testing.T, fn func(*Config)) (
 		testdata.NobodyKeyFile,
 	)
 	return &serviceClientList{
-			AdminClient:  adminClient,
-			NobodyClient: nobodyClient,
-		}, cfg, func() {
-			server.Stop()
-			_ = adminConn.Close()
-			_ = nobodyConn.Close()
-			_ = l.Close()
-			_ = wlog.Close()
-			if tp != nil {
-				_ = tp.Shutdown(context.Background())
-			}
+		AdminClient:  adminClient,
+		NobodyClient: nobodyClient,
+	}, cfg, func() {
+		server.Stop()
+		_ = adminConn.Close()
+		_ = nobodyConn.Close()
+		_ = l.Close()
+		_ = wlog.Close()
+		if tp != nil {
+			_ = tp.Shutdown(context.Background())
 		}
+	}
 }
 
 func TestServer(t *testing.T) {

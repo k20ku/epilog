@@ -13,10 +13,10 @@ buf:
 
 .PHONY: tests
 tests: ## Test all
-	go test --race ./...
+	go test --race -shuffle=on ./...
 
 .PNONY: tools
-tools: buf
+tools: buf, golangci-lint
 
 .PHONY: clean
 clean: ## Clean 
@@ -90,6 +90,22 @@ gencert-client:
 		--ca-key $(CERT_DIR)/ca.key \
 		--no-password --insecure \
 		--bundle -f \
+
+# Code Quality
+golangci-lint:
+	@echo "installing golangci-lint"
+	@curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(GOBIN) v2.15.0
+
+.PHONY: fmt 
+fmt: golangci-lint ## Format Code
+	$(GOBIN)/golangci-lint fmt
+
+.PHONY: lint
+lint: golangci-lint ## Lint Code
+	$(GOBIN)/golangci-lint run
+
+.PHONY: check
+check: fmt lint tests ## Check Code Quality
 
 .PHONY: help 
 help: ## Show options

@@ -123,7 +123,6 @@ func (l *Log) buildSegments(baseOffsets []uint64) error {
 				)
 			}
 		}
-
 	}
 
 	return nil

@@ -49,7 +49,7 @@ func TestIndex(t *testing.T) {
 	require.NoError(t, err, "failed to close index")
 
 	// index should build its state from the existing file
-	f, _ = os.OpenFile(f.Name(), os.O_RDWR, 0600)
+	f, _ = os.OpenFile(f.Name(), os.O_RDWR, 0o600)
 	idx, err = newIndex(f, c)
 	require.NoError(t, err, "failed to re-newIndex")
 

@@ -17,7 +17,7 @@ const (
 )
 
 var (
-	//write
+	// write
 	errIndexFulled = errors.New("index is fulled")
 	// read
 	errIndexEmpty = errors.New("index is empty")
@@ -132,7 +132,8 @@ func (i *index) Read(in int64) (out RelativeOffset, pos uint64, err error) {
 	pos = uint64(out) * entWidth
 	if i.size < pos+entWidth {
 		return 0, 0, errIndexOutOfRange{
-			Offset: out, Pos: RelativePosition(pos), Size: i.size, NextPos: RelativePosition(pos + entWidth)}
+			Offset: out, Pos: RelativePosition(pos), Size: i.size, NextPos: RelativePosition(pos + entWidth),
+		}
 	}
 	out = RelativeOffset(enc.Uint32(i.mmap[pos : pos+offWidth]))
 	pos = enc.Uint64(i.mmap[pos+offWidth : pos+entWidth])

@@ -12,9 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-var (
-	errSegmentMaxed = errors.New("segment is maxed")
-)
+var errSegmentMaxed = errors.New("segment is maxed")
 
 // The segment wraps the index and store to coordinate operations across the two.
 // When Log appends a record to the active segment, the segment write the data to its store
@@ -76,7 +74,7 @@ func (s *segment) loadStore(dir string) error {
 	storeFile, err := os.OpenFile(
 		storePath,
 		os.O_CREATE|os.O_RDWR|os.O_APPEND,
-		0644,
+		0o644,
 	)
 	if err != nil {
 		return fmt.Errorf("segment failed to open %s: %w", storePath, err)
@@ -97,7 +95,7 @@ func (s *segment) loadIndex() error {
 	indexFile, err := os.OpenFile(
 		indexPath,
 		os.O_CREATE|os.O_RDWR|os.O_APPEND,
-		0644,
+		0o644,
 	)
 	if err != nil {
 		return fmt.Errorf("segment failed to open %s: %w", indexPath, err)
@@ -294,7 +292,6 @@ func (s *segment) Repair() error {
 	}
 
 	return nil
-
 }
 
 func (s *segment) repairIndex() error {
@@ -377,7 +374,7 @@ func (s *segment) BuildIndexFromStore() (err error) {
 		}
 	}()
 
-	if err = os.Chmod(tmpf.Name(), 0644); err != nil {
+	if err = os.Chmod(tmpf.Name(), 0o644); err != nil {
 		return fmt.Errorf("chmod tmp file %s: %w", tmpf.Name(), err)
 	}
 
@@ -430,7 +427,6 @@ func (s *segment) buildIndexFromStore(tmpIndex *index) (uint64, error) {
 	for {
 		// appends an entry to the store file
 		p, err := s.store.Read(pos)
-
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				break
