@@ -20,12 +20,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var _ api.LogServiceServer = (*grpcServer)(nil)
+
 type grpcServer struct {
 	api.UnimplementedLogServiceServer
 	*Config
 }
-
-var _ api.LogServiceServer = (*grpcServer)(nil)
 
 func NewGRPCServer(config *Config, ops ...grpc.ServerOption) (
 	*grpc.Server,
@@ -62,6 +62,14 @@ func NewGRPCServer(config *Config, ops ...grpc.ServerOption) (
 	}
 	api.RegisterLogServiceServer(gsrv, srv)
 	return gsrv, nil
+}
+
+func newgrpcServer(config *Config) (srv *grpcServer, err error) {
+	srv = &grpcServer{
+		Config: config,
+	}
+
+	return srv, nil
 }
 
 // InterceptorLogger adapts slog logger to interceptor logger.
@@ -110,14 +118,6 @@ func subject(ctx context.Context) string {
 }
 
 type subjectContextKey struct{}
-
-func newgrpcServer(config *Config) (srv *grpcServer, err error) {
-	srv = &grpcServer{
-		Config: config,
-	}
-
-	return srv, nil
-}
 
 func (s *grpcServer) Produce(ctx context.Context, req *api.ProduceRequest) (
 	*api.ProduceResponse, error,
