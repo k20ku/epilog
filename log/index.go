@@ -34,7 +34,7 @@ type errIndexOutOfRange struct {
 
 func (e errIndexOutOfRange) Error() string {
 	return fmt.Sprintf(
-		"index: offset=%d pos=%d nextPos=%d size=%d",
+		"index out of range: offset=%d pos=%d nextPos=%d size=%d",
 		e.Offset,
 		e.Pos,
 		e.NextPos,
@@ -121,11 +121,13 @@ func (i *index) Sync() error {
 //
 // It uses relative offsets to reduce the size of the indexes by storing offsets as uint32.
 func (i *index) Read(in int64) (out RelativeOffset, pos uint64, err error) {
-	if i.size == 0 {
+	entries := i.size / entWidth
+	if entries == 0 {
 		return 0, 0, errIndexEmpty
 	}
 	if in == -1 {
-		out = RelativeOffset((i.size / entWidth) - 1)
+		out = RelativeOffset(entries - 1)
+		fmt.Printf("\ni.size / entWidth = %d\n", entries)
 	} else {
 		out = RelativeOffset(in)
 	}

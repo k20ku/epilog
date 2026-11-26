@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"sync"
 )
@@ -34,8 +35,7 @@ type store struct {
 // simple wrapper API around a file,
 // which has two major APIs: read and append.
 func newStore(f *os.File) (*store, error) {
-	// TODO: convert to f.Stat()
-	fi, err := os.Stat(f.Name())
+	fi, err := f.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("failed to init store: cannot get file size: %w", err)
 	}
@@ -126,34 +126,66 @@ func (s *store) sync() error {
 	return nil
 }
 
+// flushedSize returns the number of bytes actually written to the file.
+// The caller must hold s.mu.
+func (s *store) flushedSize() uint64 {
+	return s.size - uint64(s.buf.Buffered())
+}
+
+// LastPositionAbove returns the position where last position record begins
 // error is
 //   - errStoreBroken
 //   - other I/O error
-func (s *store) LastPositionAbove(pos uint64) (lastPos uint64, err error) {
+func (s *store) LastPositionAbove(pos uint64) (
+	lastPos uint64, found bool, err error,
+) {
+	// The position is converted to int64 for ReadAt below.
+	if pos > math.MaxInt64 {
+		return 0,
+			false,
+			fmt.Errorf(
+				"invalid position: %d: exceeds max file offset",
+				pos,
+			)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	// After the flush, s.size == the size of the file
 	if err := s.buf.Flush(); err != nil {
-		return 0, fmt.Errorf("failed to flush buffer: %w", err)
+		return 0, false, fmt.Errorf("failed to flush buffer: %w", err)
 	}
-	size_buf := make([]byte, lenWidth)
-	for {
-		n, err := s.File.ReadAt(size_buf, int64(pos))
-		if errors.Is(err, io.EOF) {
-			if n == 0 {
-				break
+
+	header := make([]byte, lenWidth)
+	for pos < s.size {
+		// The length prefix itself must fit in the remaining bytes.
+		if s.size-pos < lenWidth {
+			return lastPos, found, errStoreBroken
+		}
+
+		if _, err := s.File.ReadAt(header, int64(pos)); err != nil {
+			if errors.Is(err, io.EOF) {
+				// The file is shorter than s.size
+				return lastPos, found, errStoreBroken
 			}
-			return pos, errStoreBroken
-		} else if err != nil {
-			return 0, fmt.Errorf(
+
+			return lastPos, found, fmt.Errorf(
 				"store failed to get last position above %d pos: %w", pos, err)
+
 		}
-		size := enc.Uint64(size_buf)
-		b := make([]byte, size)
-		if _, err = s.File.ReadAt(b, int64(pos+lenWidth)); err != nil {
-			return pos, errStoreBroken
+
+		bodyPos := pos + lenWidth
+		size := enc.Uint64(header)
+		// Compare against the remaining bytes instead of adding size to pos,
+		// so that a corrupted size cannot overflow uint64. The record body is
+		// not read: it is enough to know that it fits in the store.
+		if size > s.size-bodyPos {
+			return lastPos, found, errStoreBroken
 		}
-		lastPos = pos
+
+		lastPos, found = pos, true
 		pos += lenWidth + size
 	}
-	return lastPos, nil
+	return lastPos, found, nil
 }

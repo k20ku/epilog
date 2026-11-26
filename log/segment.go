@@ -275,63 +275,12 @@ func newSegmentChecked(dir string, baseOffset uint64, cfg Config) (*segment, err
 }
 
 func (s *segment) Repair() error {
-	if err := s.repairIndex(); err != nil {
-		return err
-	}
+	//if err := s.repairIndex(); err != nil {
+	//	return err
+	//}
 
 	if err := s.verifyIndex(); err != nil {
 		return err
-	}
-
-	return nil
-}
-
-func (s *segment) repairIndex() error {
-	if s.store.size == 0 {
-		return nil
-	}
-
-	if _, _, err := s.lastIndex(); err == nil {
-		return nil
-	} else {
-		var eIndexOutOfRange errIndexOutOfRange
-		switch {
-		case errors.Is(err, errIndexEmpty),
-			errors.As(err, &eIndexOutOfRange):
-			// recover below
-		default:
-			return fmt.Errorf("read last index: %w", err)
-		}
-	}
-
-	if err := s.BuildIndexFromStore(); err != nil {
-		return fmt.Errorf("rebuild index: %w", err)
-	}
-
-	return nil
-}
-
-func (s *segment) verifyIndex() error {
-	if s.store.size == 0 {
-		return nil
-	}
-
-	_, pos, err := s.lastIndex()
-	if err != nil {
-		return fmt.Errorf("read last index: %w", err)
-	}
-
-	lastPos, err := s.store.LastPositionAbove(pos)
-	if err != nil {
-		return fmt.Errorf("verify store: %w", err)
-	}
-
-	if pos == lastPos {
-		return nil
-	}
-
-	if err := s.BuildIndexFromStore(); err != nil {
-		return fmt.Errorf("rebuild incomplete index: %w", err)
 	}
 
 	return nil
