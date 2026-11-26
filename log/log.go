@@ -24,8 +24,12 @@ type Log struct {
 	segments      []*segment // all segments orderd in ascending order based upon their baseOffsets.
 }
 
-// Returns the new log with the given config.
-// If config is not specified, it sets up config with default value (Segment.MaxStoreBytes and MaxStoreBytes to 1024, 1024 respectively).
+// NewLog returns the new log with the given config.
+//
+// If config is not specified, it sets up config with default value
+// that set MaxStoreBytes and MaxStoreBytes to 1024, 1024 respectively
+// at log.Config.Segment
+//
 //   - It sets up for the segments that already on the disk.
 //   - Or bootstraps the initial segment if there is no stored segment on the disk.
 func NewLog(dir string, c Config) (*Log, error) {
@@ -219,7 +223,7 @@ func (l *Log) Close() error {
 	return nil
 }
 
-// sync all segments
+// Sync persists all segments
 func (l *Log) Sync() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -234,7 +238,7 @@ func (l *Log) Sync() error {
 	return nil
 }
 
-// Remove all segments whose highest offset is lower than lowest.
+// Truncate removes all segments whose highest offset is lower than lowest.
 //
 // Note: Truncate is not atomic. If an error occurs while removing segments,
 // some segments may already have been removed from disk while l.segments has
@@ -312,9 +316,9 @@ func (o *originStoreReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// we can know the offset range stored in the log.
+// LowestOffset returns lowest offset of current Segment.
 //
-// We'll need this information to know
+// You will need this information to know
 //   - what node has oldest and newest data
 //   - what node are falling behind and need to repliate
 func (l *Log) LowestOffset() (uint64, error) {

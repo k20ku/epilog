@@ -1,0 +1,130 @@
+// repl defines replication logic of commit log.
+package repl
+
+import (
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/hashicorp/raft"
+	"github.com/hashicorp/raft-boltdb"
+	api "github.com/k20ku/epilog/gen/go/log/v1"
+	"google.golang.org/protobuf/proto"
+)
+
+// RequestType represents multiple commands applied to the Raft's finite state-machine
+//
+//   - AppendRequest
+type RequestType uint8
+
+const (
+	AppendRequestType RequestType = iota
+)
+
+//
+//  - A fsm applies to the commands
+//  - A log store Raft stores the commands
+//  - A stable store that Raft stores cluster's conf (addresses).
+//  - A snapshot store where Raft stores snapshot
+//  - A transport that Raft's connect with server's peers.
+
+var _ raft.FSM = (*logFSM)(nil)
+
+type logFSM struct {
+	log CommitLog
+}
+
+// Apply is called once a raft.Log entry is committed by a majority of the cluster.
+//
+// Apply should apply the entry to the logFSM. Apply must be deterministic and
+// produce the same result on all peers in the cluster.
+//
+// The returned value is returned to the client as the raft.ApplyFuture.Response.
+//
+// An entry's first byte represents RequestType. By RequestTypes, Apply switches.
+//
+//   - AppendRequestType: appends data to the local commit log and
+//     returns gRPC *api.ProduceResponse if successful
+//     else error
+func (fsm *logFSM) Apply(entry *raft.Log) interface{} {
+	data := entry.Data
+	reqType := RequestType(data[0])
+	switch reqType {
+	case AppendRequestType:
+		return logAppendsBytes(fsm.log, data[1:])
+	default:
+		return nil
+	}
+}
+
+func logAppendsBytes(log CommitLog, b []byte) interface{} {
+	var req api.ProduceRequest
+	err := proto.Unmarshal(b, &req)
+	if err != nil {
+		return fmt.Errorf("fsm marchal request: %w", err)
+	}
+
+	offset, err := log.Append(req.Record)
+	if err != nil {
+		return fmt.Errorf("fsm append to log: %w", err)
+	}
+
+	return &api.ProduceResponse{Offset: offset}
+}
+
+// Snapshot returns an raft.FSMSnapshot that represents a point-in-time
+// snapshot of the FMS's state.
+//
+// raft.FSMSnapshot is used:
+//   - to support log compaction
+//   - to restore the logFSM to a previous state,
+//   - to bring out-of-date followers up to a recent raft.log index.
+//
+// The Snapshot implementation should return quickly, because Apply can not
+// be called while Snapshot is running. Generally this means Snapshot should
+// only capture a pointer to the state, and any expensive IO should happen
+// as part of raft.FSMSnapshot.Persist.
+//
+// Apply and Snapshot are always called from the same thread, but Apply will
+// be called concurrently with raft.FSMSnapshot.Persist. This means the logFSM should
+// be implemented to allow for concurrent updates while a snapshot is happening.
+//
+// Clients of this library should make no assumptions about whether a returned
+// Snapshot() will actually be stored by Raft. In fact it's quite possible that
+// any Snapshot returned by this call will be discarded, and that
+// raft.FSMSnapshot.Persist will never be called. Raft will always call
+// raft.FSMSnapshot.Release however.
+func (fsm *logFSM) Snapshot() (raft.FSMSnapshot, error) {
+	reader := fsm.log.Reader()
+	return &logFSMSnapshot{reader: reader}, nil
+}
+
+var _ raft.FSMSnapshot = (*logFSMSnapshot)(nil)
+
+// logFSMSnapshot is returned by an logFSM in response to a Snapshot.
+//
+// It must be safe to invoke logFSMSnapshot methods with concurrent calls to Apply.
+type logFSMSnapshot struct {
+	reader io.Reader
+}
+
+// Persist should dump all necessary state to the WriteCloser 'sink',
+// and call sink.Close() when finished or call sink.Cancel() on error.
+func (s *logFSMSnapshot) Persist(sink raft.SnapshotSink) error {
+	if _, err := io.Copy(sink, s.reader); err != nil {
+		return errors.Join(
+			sink.Cancel(),
+			fmt.Errorf("snapshot copy from reader: %w", err))
+	}
+	return sink.Close()
+}
+
+// Release is invoked when we are finished with the snapshot.
+func (*logFSMSnapshot) Release() {}
+
+// Restore is used to restore an FSM from a snapshot. It is not called
+// concurrently with any other command. The FSM must discard all previous
+// state before restoring the snapshot.
+func (*logFSM) Restore(rc io.ReadCloser) error {
+	return nil
+}

@@ -34,6 +34,7 @@ type store struct {
 // simple wrapper API around a file,
 // which has two major APIs: read and append.
 func newStore(f *os.File) (*store, error) {
+	// TODO: convert to f.Stat()
 	fi, err := os.Stat(f.Name())
 	if err != nil {
 		return nil, fmt.Errorf("failed to init store: cannot get file size: %w", err)
