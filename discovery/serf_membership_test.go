@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestMembership(t *testing.T) {
+func TestSerfMembership(t *testing.T) {
 	n := 3
 	// n copy of membership that exists in different nodes
-	memberships := make([]*Membership, n)
+	memberships := make([]*SerfMembership, n)
 	leaveJoinHandler := &handler{
 		joins:  make(chan map[string]string, n),
 		leaves: make(chan string, n),
@@ -31,7 +31,7 @@ func TestMembership(t *testing.T) {
 		mconf := Config{
 			NodeName: fmt.Sprintf("node%d", id),
 			BindAddr: addrs[id],
-			Tags: map[MembershipTag]string{
+			Tags: map[string]string{
 				M_RPC_ADDR: addrs[id],
 			},
 		}
@@ -40,9 +40,10 @@ func TestMembership(t *testing.T) {
 				addrs[leaderID],
 			}
 		}
-		m, err := NewMembership(mconf, leaveJoinHandler, slog.Default().WithGroup("membership"))
+		m, err := NewSerfMembership(mconf, leaveJoinHandler, slog.Default().WithGroup("membership"))
 		require.NoErrorf(t, err, "new membership at %s failed", m.NodeName)
 		require.NoErrorf(t, m.Start(), "start membership at %s failed", m.NodeName)
+		// t.Cleanup(func() { _ = m.Shutdown() })
 		memberships[id] = m
 	}
 
@@ -104,19 +105,23 @@ type handler struct {
 	leaves chan string
 }
 
-func (h *handler) Join(id, addr string) error {
+func (h *handler) Join(m Member) error {
 	if h.joins != nil {
 		h.joins <- map[string]string{
-			"id":   id,
-			"addr": addr,
+			"id":   m.Name,
+			"addr": m.Addr.String(),
 		}
 	}
 	return nil
 }
 
-func (h *handler) Leave(id string) error {
+func (h *handler) Leave(m Member) error {
 	if h.leaves != nil {
-		h.leaves <- id
+		h.leaves <- m.Name
 	}
+	return nil
+}
+
+func (h *handler) Failed(m Member) error {
 	return nil
 }

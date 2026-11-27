@@ -1,6 +1,7 @@
 package discovery
 
 type Handler interface {
-	Join(name, addr string) error
-	Leave(name string) error
+	Join(Member) error
+	Leave(Member) error
+	Failed(Member) error
 }
