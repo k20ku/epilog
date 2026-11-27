@@ -172,7 +172,6 @@ func (s *store) LastPositionAbove(pos uint64) (
 
 			return lastPos, found, fmt.Errorf(
 				"store failed to get last position above %d pos: %w", pos, err)
-
 		}
 
 		bodyPos := pos + lenWidth

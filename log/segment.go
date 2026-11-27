@@ -275,10 +275,6 @@ func newSegmentChecked(dir string, baseOffset uint64, cfg Config) (*segment, err
 }
 
 func (s *segment) Repair() error {
-	//if err := s.repairIndex(); err != nil {
-	//	return err
-	//}
-
 	if err := s.verifyIndex(); err != nil {
 		return err
 	}

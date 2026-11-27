@@ -16,9 +16,6 @@ import (
 // Uses image and the helpers from segment_recovery_test.go.
 
 // openSegmentWithFiles is the ONLY place that knows how to open a segment.
-// TODO: write the bytes into the files that newSegment expects (store and
-// index file names, base offset), open the segment, register t.Cleanup to
-// close it, and return it.
 func openSegmentWithFiles(t *testing.T, storeBytes, indexBytes []byte) (*segment, error) {
 	t.Helper()
 	dir := t.TempDir()
@@ -59,7 +56,6 @@ func indexBytes(im image, n int) []byte {
 }
 
 func TestSegmentCrashOpenAfterAnyCrash(t *testing.T) {
-	//t.SkipNow()
 	im := image{records: testPayloads}
 	storeFull := im.storeBytes()
 	indexFull := indexBytes(im, len(im.records))

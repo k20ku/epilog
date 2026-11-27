@@ -7,7 +7,6 @@ import (
 	"io"
 
 	"github.com/hashicorp/raft"
-	"github.com/hashicorp/raft-boltdb"
 	api "github.com/k20ku/epilog/gen/go/log/v1"
 	"google.golang.org/protobuf/proto"
 )
