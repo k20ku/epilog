@@ -3,10 +3,10 @@ package discovery
 import (
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"net"
 	"sync"
+	"time"
 
 	"github.com/hashicorp/serf/serf"
 	"github.com/k20ku/epilog/util"
@@ -21,16 +21,26 @@ type Config struct {
 	BindAddr       string
 	Tags           map[string]string
 	StartJoinAddrs []string
+
+	// LeavePropagateDelay is for our leave (node dead) message to propagate
+	// through the cluster. In particular, we want to stay up long enough to
+	// service any probes from other nodes before they learn about us
+	// leaving and stop probing. Otherwise, we risk getting node failures as
+	// we leave.
+	LeavePropagateDelay time.Duration
 }
 
 type SerfMembership struct {
 	Config
-	handler     Handler
-	serf        *serf.Serf
-	serfConfig  *serf.Config
-	events      chan serf.Event
-	logger      *slog.Logger
-	closeEvents sync.Once
+	handler    Handler
+	serf       *serf.Serf
+	serfConfig *serf.Config
+	events     chan serf.Event
+	// closed on shutdown to stop the event loop
+	// closing events raise race condition
+	done      chan struct{}
+	logger    *slog.Logger
+	closeOnce sync.Once
 }
 
 func NewSerfMembership(mconf Config, handler Handler, logger *slog.Logger) (*SerfMembership, error) {
@@ -52,6 +62,10 @@ func NewSerfMembership(mconf Config, handler Handler, logger *slog.Logger) (*Ser
 	}
 	sconf.MemberlistConfig.BindAddr = addr.IP.String()
 	sconf.MemberlistConfig.BindPort = addr.Port
+	if mconf.LeavePropagateDelay < 200*time.Millisecond {
+		sconf.LeavePropagateDelay = 200 * time.Millisecond
+	}
+	sconf.LeavePropagateDelay = mconf.LeavePropagateDelay
 
 	tags := make(map[string]string, len(mconf.Tags))
 	for tag, val := range mconf.Tags {
@@ -59,15 +73,11 @@ func NewSerfMembership(mconf Config, handler Handler, logger *slog.Logger) (*Ser
 	}
 	sconf.Tags = tags
 
-	events := make(chan serf.Event)
+	events := make(chan serf.Event, 256)
 	sconf.EventCh = events
-	defer func() {
-		if err != nil {
-			close(events)
-		}
-	}()
 
 	sconf.Init()
+	done := make(chan struct{})
 
 	m := &SerfMembership{
 		Config:     mconf,
@@ -75,6 +85,7 @@ func NewSerfMembership(mconf Config, handler Handler, logger *slog.Logger) (*Ser
 		handler:    handler,
 		logger:     logger,
 		events:     events,
+		done:       done,
 	}
 	return m, nil
 }
@@ -89,64 +100,72 @@ func (m *SerfMembership) Start() error {
 		return fmt.Errorf("create serf: %w", err)
 	}
 	m.serf = _serf
-	// serfのEventChの消費者
+
 	go m.StartEventloop()
 
 	if len(m.StartJoinAddrs) > 0 {
-		// serfのEventChの生産者
-		if _, errJoin := m.serf.Join(m.StartJoinAddrs, true); errJoin != nil {
-			errs = append(errs, errJoin)
+		if _, err := m.serf.Join(m.StartJoinAddrs, true); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	if len(errs) > 0 {
-		errShutdown := m.Shutdown()
-		errs = append(errs, errShutdown)
-		return fmt.Errorf("start membership at %s: %w", m.NodeName, errors.Join(errs...))
+		errs = append(errs,
+			fmt.Errorf(
+				"%s start membership: %w", m.NodeName,
+				m.Shutdown(),
+			),
+		)
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 // Shutdown gracefully this membership.
 // It is safe to call this multiple times.
 // Internally, Leave is called when this is called.
 func (m *SerfMembership) Shutdown() error {
+	var errs []error
 	if err := m.Leave(); err != nil {
-		return fmt.Errorf("membership-%s shutdown: %w", m.NodeName, err)
+		errs = append(errs, err)
 	}
 	if err := m.serf.Shutdown(); err != nil {
-		return fmt.Errorf("membership-%s shutdown: %w", m.NodeName, err)
+		errs = append(errs, fmt.Errorf("%s shutdown serf: %w", m.NodeName, err))
 	}
-	m.closeEvents.Do(func() { close(m.events) })
-	return nil
+	m.closeOnce.Do(func() { close(m.done) })
+	return errors.Join(errs...)
 }
 
 func (m *SerfMembership) StartEventloop() {
 	q := util.NewFIFOQueue[serf.Event]()
-	// Reciever: moves serf event to queue
+	// Receiver: moves serf event to queue
 	go func() {
 		defer q.ShutDown()
-		for e := range m.events {
-			q.Add(e)
+		for {
+			select {
+			case e := <-m.events:
+				q.Add(e)
+			case <-m.done:
+				return
+			}
 		}
 	}()
 
 	// Worker: handle events
 	go func() {
-		e, shutdown := q.Get()
-		if shutdown {
-			return
+		for {
+			e, shutdown := q.Get()
+			if shutdown {
+				return
+			}
+			m.HandleEvents(e)
+			q.Done(e)
 		}
-		log.Println("q.Get")
-		m.HandleEvents(e)
-		q.Done(e)
 	}()
 }
 
 func (m *SerfMembership) HandleEvents(e serf.Event) {
 	switch e.EventType() {
 	case serf.EventMemberJoin:
-		log.Println("EventJoin")
 		m.handleMemberJoin(e)
 
 	case serf.EventMemberLeave:
@@ -164,7 +183,7 @@ func (m *SerfMembership) handleMemberJoin(e serf.Event) {
 	}
 	for _, member := range memberEvent.Members {
 		if m.isLocal(member) {
-			return
+			continue
 		}
 		if err := m.handler.Join(MemberFromSerf(member)); err != nil {
 			m.logError(err, "failed to join", member)
@@ -180,7 +199,7 @@ func (m *SerfMembership) handleMemberLeave(e serf.Event) {
 	}
 	for _, member := range memberEvent.Members {
 		if m.isLocal(member) {
-			return
+			continue
 		}
 		if err := m.handler.Leave(MemberFromSerf(member)); err != nil {
 			m.logError(err, "failed to leave", member)
@@ -196,7 +215,7 @@ func (m *SerfMembership) handleMemberFailed(e serf.Event) {
 	}
 	for _, member := range memberEvent.Members {
 		if m.isLocal(member) {
-			return
+			continue
 		}
 		if err := m.handler.Failed(MemberFromSerf(member)); err != nil {
 			m.logError(err, "failed to leave", member)
@@ -222,6 +241,7 @@ func (m *SerfMembership) Leave() error {
 func (m *SerfMembership) logError(err error, msg string, member serf.Member) {
 	m.logger.Error(
 		msg,
+		slog.String("local", m.NodeName),
 		slog.String("name", member.Name),
 		slog.String(M_RPC_ADDR, member.Tags[M_RPC_ADDR]),
 		slog.String("error", err.Error()),
@@ -231,6 +251,7 @@ func (m *SerfMembership) logError(err error, msg string, member serf.Member) {
 func (m *SerfMembership) logDebug(msg string, member serf.Member) {
 	m.logger.Debug(
 		msg,
+		slog.String("local", m.NodeName),
 		slog.String("name", member.Name),
 		slog.String(M_RPC_ADDR, member.Tags[M_RPC_ADDR]),
 	)

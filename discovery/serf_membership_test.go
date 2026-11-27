@@ -14,10 +14,11 @@ import (
 )
 
 func TestSerfMembership(t *testing.T) {
+	slog.SetLogLoggerLevel(slog.LevelDebug)
 	n := 3
 	// n copy of membership that exists in different nodes
 	memberships := make([]*SerfMembership, n)
-	leaveJoinHandler := &handler{
+	leaderHandler := &handler{
 		joins:  make(chan map[string]string, n),
 		leaves: make(chan string, n),
 	}
@@ -40,10 +41,16 @@ func TestSerfMembership(t *testing.T) {
 				addrs[leaderID],
 			}
 		}
-		m, err := NewSerfMembership(mconf, leaveJoinHandler, slog.Default().WithGroup("membership"))
-		require.NoErrorf(t, err, "new membership at %s failed", m.NodeName)
-		require.NoErrorf(t, m.Start(), "start membership at %s failed", m.NodeName)
-		// t.Cleanup(func() { _ = m.Shutdown() })
+		noopHandler := &handler{} // nil channels: no recording
+
+		var h Handler = noopHandler
+		if id == leaderID {
+			h = leaderHandler
+		}
+		m, err := NewSerfMembership(mconf, h, slog.Default().WithGroup("membership"))
+		require.NoErrorf(t, err, "new membership at %s failed", mconf.NodeName)
+		require.NoErrorf(t, m.Start(), "start membership at %s failed", mconf.NodeName)
+		t.Cleanup(func() { _ = m.Shutdown() })
 		memberships[id] = m
 	}
 
@@ -53,15 +60,15 @@ func TestSerfMembership(t *testing.T) {
 			"incollect num of all members",
 		)
 		require.Equal(c,
-			n, len(leaveJoinHandler.joins),
+			n-1, len(leaderHandler.joins),
 			"incollect num of joined members",
 		)
 		require.Equal(c,
 			0,
-			len(leaveJoinHandler.leaves),
+			len(leaderHandler.leaves),
 			"incollect num of left members",
 		)
-	}, 1500*time.Millisecond, 250*time.Millisecond)
+	}, 1500*time.Millisecond, 200*time.Millisecond)
 
 	leftID := n - 1
 	require.NoErrorf(t,
@@ -69,10 +76,18 @@ func TestSerfMembership(t *testing.T) {
 		"node%d failed to leave",
 		leftID,
 	)
+	findStatus := func(name string) serf.MemberStatus {
+		for _, mem := range memberships[leaderID].Members() {
+			if mem.Name == name {
+				return mem.Status
+			}
+		}
+		return serf.StatusNone
+	}
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		require.Equalf(c,
-			serf.StatusLeft.String(),
-			memberships[leaderID].Members()[leftID].Status.String(),
+			serf.StatusLeft,
+			findStatus(fmt.Sprintf("node%d", leftID)),
 			"node%d is not StatusLeft",
 			leftID,
 		)
@@ -81,19 +96,19 @@ func TestSerfMembership(t *testing.T) {
 			"incollect num of all members",
 		)
 		require.Equal(c,
-			n, len(leaveJoinHandler.joins),
+			n-1, len(leaderHandler.joins),
 			"incollect num of joined members",
 		)
 		require.Equal(c,
 			1,
-			len(leaveJoinHandler.leaves),
+			len(leaderHandler.leaves),
 			"incollect num of left members",
 		)
-	}, 3000*time.Millisecond, 250*time.Millisecond)
+	}, 3000*time.Millisecond, 200*time.Millisecond)
 
 	require.Equal(t,
 		fmt.Sprintf("node%d", leftID),
-		<-leaveJoinHandler.leaves,
+		<-leaderHandler.leaves,
 		"left id is incollect",
 	)
 }
