@@ -10,4 +10,5 @@ type CommitLog interface {
 	server.CommitLog
 
 	Reader() io.Reader
+	Restore(r io.ReadCloser) error
 }

@@ -20,6 +20,8 @@ const (
 	AppendRequestType RequestType = iota
 )
 
+const lenWidth = 8
+
 //
 //  - A fsm applies to the commands
 //  - A log store Raft stores the commands
@@ -124,6 +126,6 @@ func (*logFSMSnapshot) Release() {}
 // Restore is used to restore an FSM from a snapshot. It is not called
 // concurrently with any other command. The FSM must discard all previous
 // state before restoring the snapshot.
-func (*logFSM) Restore(rc io.ReadCloser) error {
-	return nil
+func (fsm *logFSM) Restore(r io.ReadCloser) error {
+	return fsm.log.Restore(r)
 }
