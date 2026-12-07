@@ -309,17 +309,6 @@ func (l *Log) Reader() io.Reader {
 	return io.MultiReader(readers...)
 }
 
-type originStoreReader struct {
-	*store
-	off int64
-}
-
-func (o *originStoreReader) Read(p []byte) (int, error) {
-	n, err := o.ReadAt(p, o.off)
-	o.off += int64(n)
-	return n, err
-}
-
 // LowestOffset returns lowest offset of current Segment.
 //
 // You will need this information to know
