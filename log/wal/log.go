@@ -1,4 +1,5 @@
-package log
+// Package wal provides WAL Commit-Log implementation
+package wal
 
 import (
 	"fmt"
@@ -289,7 +290,6 @@ func (l *Log) Truncate(lowest uint64) error {
 //     contains `from` is rewritten into a temporary file holding only
 //     [baseOffset, from) and swapped in, so that a crash leaves either the
 //     old or the new segment, never a half-written one.
-//   - ...
 func (l *Log) TruncateSuffix(from uint64) error {
 	panic("uninplemented")
 }

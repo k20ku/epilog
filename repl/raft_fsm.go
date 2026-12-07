@@ -27,10 +27,16 @@ const (
 //  - A snapshot store where Raft stores snapshot
 //  - A transport that Raft's connect with server's peers.
 
+type LogFSMSnapshotter interface {
+	Append(*api.Record) (uint64, error)
+	Reader() io.Reader
+	Restore(io.Reader) error
+}
+
 var _ raft.FSM = (*LogFSM)(nil)
 
 type LogFSM struct {
-	log CommitLog
+	snapshotter LogFSMSnapshotter
 }
 
 // Apply is called once a raft.Log entry is committed by a majority of the cluster.
@@ -54,13 +60,13 @@ func (fsm *LogFSM) Apply(entry *raft.Log) interface{} {
 	reqType := RequestType(data[0])
 	switch reqType {
 	case AppendRequestType:
-		return logAppendsBytes(fsm.log, data[1:])
+		return logAppendsBytes(fsm.snapshotter, data[1:])
 	default:
 		return nil
 	}
 }
 
-func logAppendsBytes(log CommitLog, b []byte) interface{} {
+func logAppendsBytes(log LogFSMSnapshotter, b []byte) interface{} {
 	var req api.ProduceRequest
 	err := proto.Unmarshal(b, &req)
 	if err != nil {
@@ -98,7 +104,7 @@ func logAppendsBytes(log CommitLog, b []byte) interface{} {
 // raft.FSMSnapshot.Persist will never be called. Raft will always call
 // raft.FSMSnapshot.Release however.
 func (fsm *LogFSM) Snapshot() (raft.FSMSnapshot, error) {
-	reader := fsm.log.Reader()
+	reader := fsm.snapshotter.Reader()
 	return &LogFSMSnapshot{reader: reader}, nil
 }
 
@@ -142,7 +148,7 @@ func (fsm *LogFSM) Restore(rc io.ReadCloser) error {
 	// raft also closes rc after Restore returns; closing here is redundant
 	// but harmless, and keeps Restore safe to call outside of raft.
 	defer func() { _ = rc.Close() }()
-	if err := fsm.log.Restore(rc); err != nil {
+	if err := fsm.snapshotter.Restore(rc); err != nil {
 		return fmt.Errorf("fsm restore log: %w", err)
 	}
 	return nil

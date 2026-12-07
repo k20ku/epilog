@@ -16,7 +16,7 @@ import (
 	"github.com/k20ku/epilog/config"
 	api "github.com/k20ku/epilog/gen/go/log/v1"
 	"github.com/k20ku/epilog/internal/testdata"
-	"github.com/k20ku/epilog/log"
+	"github.com/k20ku/epilog/log/wal"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
@@ -58,7 +58,7 @@ func clientSetupTest(t *testing.T, fn func(*Config)) (
 
 	// ---- commit log ----
 	dir := t.TempDir()
-	wlog, err := log.NewLog(dir, log.NewConfig())
+	wlog, err := wal.NewLog(dir, wal.NewConfig())
 	require.NoErrorf(t, err, "new log at %d", dir)
 	clog := NewWalCommitLog(wlog)
 

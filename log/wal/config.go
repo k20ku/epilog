@@ -1,4 +1,4 @@
-package log
+package wal
 
 type Config struct {
 	Segment SegmentConfig

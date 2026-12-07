@@ -1,4 +1,4 @@
-package log
+package wal
 
 // https://kafka.apache.org/44/implementation/message-format/
 

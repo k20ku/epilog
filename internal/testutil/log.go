@@ -3,7 +3,7 @@ package testutil
 import (
 	"testing"
 
-	"github.com/k20ku/epilog/log"
+	"github.com/k20ku/epilog/log/wal"
 	"github.com/k20ku/epilog/server"
 	"github.com/stretchr/testify/require"
 )
@@ -15,7 +15,7 @@ func NewWalCommitLog(t *testing.T) (
 	t.Helper()
 
 	dir := t.TempDir()
-	wlog, err := log.NewLog(dir, log.NewConfig())
+	wlog, err := wal.NewLog(dir, wal.NewConfig())
 	require.NoErrorf(t, err, "new log at %d", dir)
 	clog = server.NewWalCommitLog(wlog)
 	return clog, func() { _ = wlog.Close() }

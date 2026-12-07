@@ -2,7 +2,6 @@ package repl
 
 import (
 	"github.com/hashicorp/raft"
-	"github.com/k20ku/epilog/log"
 )
 
 type Config struct {
@@ -11,5 +10,7 @@ type Config struct {
 		StreamLayer *raft.StreamLayer
 		Bootstrap   bool
 	}
-	Segment log.SegmentConfig
+	Log struct {
+		InitialOffset uint64
+	}
 }

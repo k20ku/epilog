@@ -44,18 +44,4 @@ type CommitLog interface {
 	//   - Concurrent readers and writers either see the old log or the new
 	//     one, never a mix.
 	Restore(r io.Reader) error
-
-	// LowestOffset returns the offset of the oldest record that can be read.
-	//
-	// On an empty log it returns the offset the next Append will receive,
-	// so that HighestOffset() < LowestOffset() holds.
-	LowestOffset() (uint64, error)
-
-	// HighestOffset returns the offset of the newest record.
-	//
-	// On an empty log it returns 0 with a nil error. An empty log is
-	// therefore detected by HighestOffset() < LowestOffset(), which only
-	// works when the initial offset is at least 1. Raft's log starts at
-	// index 1 for this reason; do not use a zero-based log here.
-	HighestOffset() (uint64, error)
 }

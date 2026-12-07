@@ -9,17 +9,17 @@ import (
 	"path"
 
 	api "github.com/k20ku/epilog/gen/go/log/v1"
-	logvx "github.com/k20ku/epilog/log"
+	wal "github.com/k20ku/epilog/log/wal"
 )
 
 func run(dir string, n int, offset uint64) error {
-	c := logvx.Config{
-		Segment: logvx.SegmentConfig{
+	c := wal.Config{
+		Segment: wal.SegmentConfig{
 			MaxStoreBytes: 1024,
 			MaxIndexBytes: 1024,
 		},
 	}
-	l, err := logvx.NewLog(dir, c)
+	l, err := wal.NewLog(dir, c)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func run(dir string, n int, offset uint64) error {
 }
 
 func handleRead(off uint64, err error) error {
-	if err, ok := errors.AsType[logvx.ErrOffsetOutOfRange](err); ok {
+	if err, ok := errors.AsType[wal.ErrOffsetOutOfRange](err); ok {
 		fmt.Printf("\n%+v\n", err)
 		return nil
 	}

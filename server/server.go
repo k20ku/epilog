@@ -1,3 +1,4 @@
+// Package server provides gRPC server services.
 package server
 
 import (
