@@ -49,6 +49,10 @@ type logFSM struct {
 //     else error
 func (fsm *logFSM) Apply(entry *raft.Log) interface{} {
 	data := entry.Data
+	// avoid panic in getting index
+	if len(data) == 0 {
+		return errors.New("fsm Apply: empty entry")
+	}
 	reqType := RequestType(data[0])
 	switch reqType {
 	case AppendRequestType:
@@ -126,6 +130,22 @@ func (*logFSMSnapshot) Release() {}
 // Restore is used to restore an FSM from a snapshot. It is not called
 // concurrently with any other command. The FSM must discard all previous
 // state before restoring the snapshot.
-func (fsm *logFSM) Restore(r io.ReadCloser) error {
-	return fsm.log.Restore(r)
+func (fsm *logFSM) Restore(rc io.ReadCloser) error {
+	// https://github.com/hashicorp/nomad/blob/99fa2774301199ee20e661c7c1832a6ee1d5c553/helper/raftutil/fsm.go#L101
+	//  err = fsm.Restore(source)
+	//	source.Close()
+	//
+	// https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/fsm.go#L277
+	// defer func() { _ = source.Close() }()
+	// if err := fsm.Restore(crc); err != nil {
+	// 	return err
+	// }
+	// https://github.com/hashicorp/nomad/blob/d7d6b9c2844222284be750cc647d8c363498c5b4/nomad/fsm.go#L1589-L1590
+	// raft also closes rc after Restore returns; closing here is redundant
+	// but harmless, and keeps Restore safe to call outside of raft.
+	defer func() { _ = rc.Close() }()
+	if err := fsm.log.Restore(rc); err != nil {
+		return fmt.Errorf("fsm restore log: %w", err)
+	}
+	return nil
 }
