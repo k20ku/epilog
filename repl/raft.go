@@ -20,8 +20,6 @@ const (
 	AppendRequestType RequestType = iota
 )
 
-const lenWidth = 8
-
 //
 //  - A fsm applies to the commands
 //  - A log store Raft stores the commands
@@ -29,15 +27,15 @@ const lenWidth = 8
 //  - A snapshot store where Raft stores snapshot
 //  - A transport that Raft's connect with server's peers.
 
-var _ raft.FSM = (*logFSM)(nil)
+var _ raft.FSM = (*LogFSM)(nil)
 
-type logFSM struct {
+type LogFSM struct {
 	log CommitLog
 }
 
 // Apply is called once a raft.Log entry is committed by a majority of the cluster.
 //
-// Apply should apply the entry to the logFSM. Apply must be deterministic and
+// Apply should apply the entry to the LogFSM. Apply must be deterministic and
 // produce the same result on all peers in the cluster.
 //
 // The returned value is returned to the client as the raft.ApplyFuture.Response.
@@ -47,7 +45,7 @@ type logFSM struct {
 //   - AppendRequestType: appends data to the local commit log and
 //     returns gRPC *api.ProduceResponse if successful
 //     else error
-func (fsm *logFSM) Apply(entry *raft.Log) interface{} {
+func (fsm *LogFSM) Apply(entry *raft.Log) interface{} {
 	data := entry.Data
 	// avoid panic in getting index
 	if len(data) == 0 {
@@ -82,7 +80,7 @@ func logAppendsBytes(log CommitLog, b []byte) interface{} {
 //
 // raft.FSMSnapshot is used:
 //   - to support log compaction
-//   - to restore the logFSM to a previous state,
+//   - to restore the LogFSM to a previous state,
 //   - to bring out-of-date followers up to a recent raft.log index.
 //
 // The Snapshot implementation should return quickly, because Apply can not
@@ -91,7 +89,7 @@ func logAppendsBytes(log CommitLog, b []byte) interface{} {
 // as part of raft.FSMSnapshot.Persist.
 //
 // Apply and Snapshot are always called from the same thread, but Apply will
-// be called concurrently with raft.FSMSnapshot.Persist. This means the logFSM should
+// be called concurrently with raft.FSMSnapshot.Persist. This means the LogFSM should
 // be implemented to allow for concurrent updates while a snapshot is happening.
 //
 // Clients of this library should make no assumptions about whether a returned
@@ -99,23 +97,23 @@ func logAppendsBytes(log CommitLog, b []byte) interface{} {
 // any Snapshot returned by this call will be discarded, and that
 // raft.FSMSnapshot.Persist will never be called. Raft will always call
 // raft.FSMSnapshot.Release however.
-func (fsm *logFSM) Snapshot() (raft.FSMSnapshot, error) {
+func (fsm *LogFSM) Snapshot() (raft.FSMSnapshot, error) {
 	reader := fsm.log.Reader()
-	return &logFSMSnapshot{reader: reader}, nil
+	return &LogFSMSnapshot{reader: reader}, nil
 }
 
-var _ raft.FSMSnapshot = (*logFSMSnapshot)(nil)
+var _ raft.FSMSnapshot = (*LogFSMSnapshot)(nil)
 
-// logFSMSnapshot is returned by an logFSM in response to a Snapshot.
+// LogFSMSnapshot is returned by an LogFSM in response to a Snapshot.
 //
-// It must be safe to invoke logFSMSnapshot methods with concurrent calls to Apply.
-type logFSMSnapshot struct {
+// It must be safe to invoke LogFSMSnapshot methods with concurrent calls to Apply.
+type LogFSMSnapshot struct {
 	reader io.Reader
 }
 
 // Persist should dump all necessary state to the WriteCloser 'sink',
 // and call sink.Close() when finished or call sink.Cancel() on error.
-func (s *logFSMSnapshot) Persist(sink raft.SnapshotSink) error {
+func (s *LogFSMSnapshot) Persist(sink raft.SnapshotSink) error {
 	if _, err := io.Copy(sink, s.reader); err != nil {
 		return errors.Join(
 			sink.Cancel(),
@@ -125,12 +123,12 @@ func (s *logFSMSnapshot) Persist(sink raft.SnapshotSink) error {
 }
 
 // Release is invoked when we are finished with the snapshot.
-func (*logFSMSnapshot) Release() {}
+func (*LogFSMSnapshot) Release() {}
 
 // Restore is used to restore an FSM from a snapshot. It is not called
 // concurrently with any other command. The FSM must discard all previous
 // state before restoring the snapshot.
-func (fsm *logFSM) Restore(rc io.ReadCloser) error {
+func (fsm *LogFSM) Restore(rc io.ReadCloser) error {
 	// https://github.com/hashicorp/nomad/blob/99fa2774301199ee20e661c7c1832a6ee1d5c553/helper/raftutil/fsm.go#L101
 	//  err = fsm.Restore(source)
 	//	source.Close()

@@ -238,7 +238,17 @@ func (l *Log) Sync() error {
 	return nil
 }
 
-// Truncate removes all segments whose highest offset is lower than lowest.
+// Truncate removes whole segments whose highest offset is <= lowest.
+// The segment that receives Append is never removed.
+//
+// Implementation notes (the observable contract is on LogStoreBackend):
+//   - Removal is segment granular: a segment is removed only when every
+//     record in it has offset <= lowest. A segment that still holds a record
+//     > lowest stays whole, which is why records <= lowest may remain.
+//   - The active segment (the one that receives Append) is never removed,
+//     so the log stays appendable even when lowest >= HighestOffset().
+//   - Segments are removed oldest first, then the directory is synced.
+//     A crash in between leaves a contiguous suffix of segments.
 //
 // Note: Truncate is not atomic. If an error occurs while removing segments,
 // some segments may already have been removed from disk while l.segments has
@@ -270,6 +280,18 @@ func (l *Log) Truncate(lowest uint64) error {
 
 	l.segments = segments
 	return nil
+}
+
+// TruncateSuffix removes every record with offset >= from.
+//
+// Implementation notes (the observable contract is on logStoreBackend):
+//   - Segments whose baseOffset >= from are removed whole. The segment that
+//     contains `from` is rewritten into a temporary file holding only
+//     [baseOffset, from) and swapped in, so that a crash leaves either the
+//     old or the new segment, never a half-written one.
+//   - ...
+func (l *Log) TruncateSuffix(from uint64) error {
+	panic("uninplemented")
 }
 
 // NOTE:
