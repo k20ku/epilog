@@ -294,13 +294,17 @@ func (l *Log) Reset() error {
 	return l.setup()
 }
 
-// Reader returns io.Reader to snapshot the wholelog for restoreing the whole log
+// Reader returns an io.Reader over the whole log as of this call.
+//
+// Each store is bounded by its size at call time, so records appended
+// after Reader returns (e.g. raft calls Persist concurrently with Apply) are
+// never part of the snapshot.
 func (l *Log) Reader() io.Reader {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	readers := make([]io.Reader, len(l.segments))
 	for i, segment := range l.segments {
-		readers[i] = &originStoreReader{segment.store, 0}
+		readers[i] = io.NewSectionReader(segment.store, 0, int64(segment.store.size))
 	}
 	return io.MultiReader(readers...)
 }
