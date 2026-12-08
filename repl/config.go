@@ -7,10 +7,11 @@ import (
 type Config struct {
 	Raft struct {
 		raft.Config
-		StreamLayer *raft.StreamLayer
-		Bootstrap   bool
+		Bootstrap bool
 	}
-	Log struct {
-		InitialOffset uint64
-	}
+	/*
+		Log struct {
+			InitialOffset uint64
+		}
+	*/
 }

@@ -126,12 +126,6 @@ func (s *store) sync() error {
 	return nil
 }
 
-// flushedSize returns the number of bytes actually written to the file.
-// The caller must hold s.mu.
-func (s *store) flushedSize() uint64 {
-	return s.size - uint64(s.buf.Buffered())
-}
-
 // LastPositionAbove returns the position where last position record begins
 // error is
 //   - errStoreBroken

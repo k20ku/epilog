@@ -29,7 +29,32 @@ const (
 
 type LogFSMSnapshotter interface {
 	Append(*api.Record) (uint64, error)
+
+	// Reader returns a reader over the whole log in the snapshot format.
+	//
+	//   - The content is fixed at the time Reader is called: records appended
+	//     afterwards must NOT appear in it. Raft persists a snapshot
+	//     concurrently with Apply, so a moving snapshot would be restored
+	//     with duplicates.
+	//   - The format is private to the implementation. The only guarantee is
+	//     that Restore accepts what Reader produced, from any instance of the
+	//     same implementation.
+	//   - Read errors are reported through the returned reader's Read.
+	//   - An empty log yields an empty reader (immediate io.EOF).
 	Reader() io.Reader
+	// Restore replaces the entire log with the snapshot read from r.
+	//
+	//   - r must be in the format produced by Reader. Restore reads r until
+	//     io.EOF and does NOT close it; the caller owns r.
+	//   - After success, the log contains exactly the snapshot's records and
+	//     every record keeps the offset it had at the snapshot source. The
+	//     next Append is assigned the offset right after the last restored
+	//     record. An empty snapshot results in an empty log.
+	//   - It is all-or-nothing: if Restore returns an error (truncated or
+	//     corrupt data, I/O error), the previous contents must remain
+	//     readable and appendable.
+	//   - Concurrent readers and writers either see the old log or the new
+	//     one, never a mix.
 	Restore(io.Reader) error
 }
 

@@ -8,11 +8,12 @@ import (
 )
 
 type RaftLog struct {
-	config Config
-	raft   *raft.Raft
+	config      Config
+	raft        *raft.Raft
+	StreamLayer *raft.StreamLayer
 }
 
-func NewRaftLog(clog CommitLog, config Config, logger *slog.Logger) (
+func NewRaftLog(config Config, clog CommitLog, logs raft.LogStore, stable raft.StableStore, snaps raft.SnapshotStore, trans raft.Transport, logger *slog.Logger) (
 	*RaftLog, error,
 ) {
 	return &RaftLog{}, nil
