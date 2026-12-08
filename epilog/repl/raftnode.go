@@ -20,15 +20,3 @@ func (r *RaftNode) Apply(cmd []byte, timeout time.Duration) (any, error) {
 	}
 	return future.Response(), nil
 }
-
-func (*RaftNode) Join(id, addr string) error {
-	panic("unimplemented")
-}
-
-func (*RaftNode) Leave(id string) error {
-	panic("unimplemented")
-}
-
-func (*RaftNode) Failed() error {
-	panic("unimplemented")
-}

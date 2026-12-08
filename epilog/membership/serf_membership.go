@@ -3,6 +3,7 @@ package membership
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"sync"
@@ -13,7 +14,7 @@ import (
 )
 
 const (
-	M_RPC_ADDR = "rpc_addr"
+	RPC_ADDR = "rpc_addr"
 )
 
 type Config struct {
@@ -28,23 +29,31 @@ type Config struct {
 	// leaving and stop probing. Otherwise, we risk getting node failures as
 	// we leave.
 	LeavePropagateDelay time.Duration
+	// LogOutput receives serf and memberlist logs.
+	// Nil keeps their defaults (os.Stderr).
+	LogOutput io.Writer
 }
 
 type SerfMembership struct {
 	Config
-	handler    Handler
-	serf       *serf.Serf
-	serfConfig *serf.Config
-	events     chan serf.Event
+	eventHandler SerfEventHandler
+	serf         *serf.Serf
+	// NOTE: closing events raise race condition
+	events chan serf.Event
 	// closed on shutdown to stop the event loop
-	// closing events raise race condition
 	done      chan struct{}
 	logger    *slog.Logger
 	closeOnce sync.Once
 }
 
-func NewSerfMembership(config Config, handler Handler, logger *slog.Logger) (*SerfMembership, error) {
-	var err error
+func NewSerfMembership(
+	config Config,
+	eventHandler SerfEventHandler,
+	logger *slog.Logger,
+) (*SerfMembership, error) {
+	if eventHandler == nil {
+		return nil, errors.New("event handler must not be nil")
+	}
 
 	if logger == nil {
 		logger = slog.Default().WithGroup("membership")
@@ -55,8 +64,7 @@ func NewSerfMembership(config Config, handler Handler, logger *slog.Logger) (*Se
 
 	serfConfig.NodeName = config.NodeName
 
-	var addr *net.TCPAddr
-	addr, err = net.ResolveTCPAddr("tcp", config.BindAddr)
+	addr, err := net.ResolveTCPAddr("tcp", config.BindAddr)
 	if err != nil {
 		return nil, fmt.Errorf("resolve addr=%s: %w", config.BindAddr, err)
 	}
@@ -68,6 +76,10 @@ func NewSerfMembership(config Config, handler Handler, logger *slog.Logger) (*Se
 		serfConfig.LeavePropagateDelay = config.LeavePropagateDelay
 	}
 
+	if config.LogOutput != nil {
+		serfConfig.LogOutput = config.LogOutput
+		serfConfig.MemberlistConfig.LogOutput = config.LogOutput
+	}
 	tags := make(map[string]string, len(config.Tags))
 	for tag, val := range config.Tags {
 		tags[string(tag)] = val
@@ -78,47 +90,40 @@ func NewSerfMembership(config Config, handler Handler, logger *slog.Logger) (*Se
 	serfConfig.EventCh = events
 
 	serfConfig.Init()
-	done := make(chan struct{})
+
+	// start serf gossip
+	s, err := serf.Create(serfConfig)
+	if err != nil {
+		return nil, fmt.Errorf("create serf: %w", err)
+	}
 
 	m := &SerfMembership{
-		Config:     config,
-		serfConfig: serfConfig,
-		handler:    handler,
-		logger:     logger,
-		events:     events,
-		done:       done,
+		Config:       config,
+		serf:         s,
+		eventHandler: eventHandler,
+		logger:       logger,
+		events:       events,
+		done:         make(chan struct{}),
+	}
+
+	m.serfEventHandler()
+
+	if len(m.StartJoinAddrs) > 0 {
+		if _, err := m.serf.Join(m.StartJoinAddrs, true); err != nil {
+			// errors.Join drops the nil returned by a successful Shutdown.
+			return nil, errors.Join(
+				fmt.Errorf("%s join: %w", config.NodeName, err),
+				m.Shutdown(),
+			)
+		}
 	}
 	return m, nil
 }
 
-// Start starts gossip and event loop.
-func (m *SerfMembership) Start() error {
-	var errs []error
-	// start serf gossip
-	var _serf *serf.Serf
-	_serf, err := serf.Create(m.serfConfig)
-	if err != nil {
-		return fmt.Errorf("create serf: %w", err)
-	}
-	m.serf = _serf
-
-	go m.StartEventloop()
-
-	if len(m.StartJoinAddrs) > 0 {
-		if _, err := m.serf.Join(m.StartJoinAddrs, true); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	if len(errs) > 0 {
-		errs = append(errs,
-			fmt.Errorf(
-				"%s start membership: %w", m.NodeName,
-				m.Shutdown(),
-			),
-		)
-	}
-
-	return errors.Join(errs...)
+// Leave gracefully exits SerfMembership.
+// It is safe to call this multiple times.
+func (m *SerfMembership) Leave() error {
+	return m.serf.Leave()
 }
 
 // Shutdown gracefully this membership.
@@ -136,7 +141,8 @@ func (m *SerfMembership) Shutdown() error {
 	return errors.Join(errs...)
 }
 
-func (m *SerfMembership) StartEventloop() {
+// https://github.com/hashicorp/nomad/blob/d7d6b9c2844222284be750cc647d8c363498c5b4/nomad/serf.go#L34
+func (m *SerfMembership) serfEventHandler() {
 	q := util.NewFIFOQueue[serf.Event]()
 	// Receiver: moves serf event to queue
 	go func() {
@@ -158,111 +164,16 @@ func (m *SerfMembership) StartEventloop() {
 			if shutdown {
 				return
 			}
-			m.HandleEvents(e)
+			m.eventHandler(e)
 			q.Done(e)
 		}
 	}()
 }
 
-func (m *SerfMembership) HandleEvents(e serf.Event) {
-	switch e.EventType() {
-	case serf.EventMemberJoin:
-		m.handleMemberJoin(e)
-
-	case serf.EventMemberLeave:
-		m.handleMemberLeave(e)
-
-	case serf.EventMemberFailed:
-		m.handleMemberFailed(e)
-	}
-}
-
-func (m *SerfMembership) handleMemberJoin(e serf.Event) {
-	memberEvent, ok := e.(serf.MemberEvent)
-	if !ok {
-		return
-	}
-	for _, member := range memberEvent.Members {
-		if m.isLocal(member) {
-			continue
-		}
-		if err := m.handler.Join(MemberFromSerf(member)); err != nil {
-			m.logError(err, "failed to join", member)
-		}
-		m.logDebug("handleJoin", member)
-	}
-}
-
-func (m *SerfMembership) handleMemberLeave(e serf.Event) {
-	memberEvent, ok := e.(serf.MemberEvent)
-	if !ok {
-		return
-	}
-	for _, member := range memberEvent.Members {
-		if m.isLocal(member) {
-			continue
-		}
-		if err := m.handler.Leave(MemberFromSerf(member)); err != nil {
-			m.logError(err, "failed to leave", member)
-		}
-		m.logDebug("handleLeave", member)
-	}
-}
-
-func (m *SerfMembership) handleMemberFailed(e serf.Event) {
-	memberEvent, ok := e.(serf.MemberEvent)
-	if !ok {
-		return
-	}
-	for _, member := range memberEvent.Members {
-		if m.isLocal(member) {
-			continue
-		}
-		if err := m.handler.Failed(MemberFromSerf(member)); err != nil {
-			m.logError(err, "failed to leave", member)
-		}
-		m.logDebug("handleFailed", member)
-	}
-}
-
-func (m *SerfMembership) isLocal(member serf.Member) bool {
+func (m *SerfMembership) IsLocal(member serf.Member) bool {
 	return m.NodeName == member.Name
 }
 
 func (m *SerfMembership) Members() []serf.Member {
 	return m.serf.Members()
-}
-
-// Leave gracefully exits SerfMembership.
-// It is safe to call this multiple times.
-func (m *SerfMembership) Leave() error {
-	return m.serf.Leave()
-}
-
-func (m *SerfMembership) logError(err error, msg string, member serf.Member) {
-	m.logger.Error(
-		msg,
-		slog.String("local", m.NodeName),
-		slog.String("name", member.Name),
-		slog.String(M_RPC_ADDR, member.Tags[M_RPC_ADDR]),
-		slog.String("error", err.Error()),
-	)
-}
-
-func (m *SerfMembership) logDebug(msg string, member serf.Member) {
-	m.logger.Debug(
-		msg,
-		slog.String("local", m.NodeName),
-		slog.String("name", member.Name),
-		slog.String(M_RPC_ADDR, member.Tags[M_RPC_ADDR]),
-	)
-}
-
-func MemberFromSerf(member serf.Member) Member {
-	return Member{
-		Name: member.Name,
-		Addr: member.Addr,
-		Port: member.Port,
-		Tags: member.Tags,
-	}
 }
