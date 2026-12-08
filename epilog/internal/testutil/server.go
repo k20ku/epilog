@@ -3,9 +3,9 @@ package testutil
 import (
 	"testing"
 
-	"github.com/k20ku/epilog/config"
-	"github.com/k20ku/epilog/internal/testdata"
-	"github.com/k20ku/epilog/server"
+	"github.com/k20ku/epilog/epilog/config"
+	"github.com/k20ku/epilog/epilog/internal/testdata"
+	"github.com/k20ku/epilog/epilog/server"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"

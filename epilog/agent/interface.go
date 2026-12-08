@@ -3,7 +3,7 @@ package agent
 import (
 	"io"
 
-	"github.com/k20ku/epilog/discovery"
+	"github.com/k20ku/epilog/epilog/discovery"
 )
 
 type AgentHandler interface {

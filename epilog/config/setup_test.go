@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/k20ku/epilog/internal/testdata"
+	"github.com/k20ku/epilog/epilog/internal/testdata"
 	"github.com/stretchr/testify/require"
 )
 

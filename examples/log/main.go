@@ -8,8 +8,8 @@ import (
 	"os"
 	"path"
 
+	wal "github.com/k20ku/epilog/epilog/log/wal"
 	api "github.com/k20ku/epilog/gen/go/log/v1"
-	wal "github.com/k20ku/epilog/log/wal"
 )
 
 func run(dir string, n int, offset uint64) error {
@@ -72,7 +72,7 @@ func main() {
 		log.Fatal(err)
 	}
 	dir := path.Join(home, ".proglog", "example", "log", "wal-log")
-	fmt.Print("log data dir: ", dir)
+	fmt.Printf("log data dir: %s\n", dir)
 
 	if *trunc {
 		if err := os.RemoveAll(dir); err != nil {

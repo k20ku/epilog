@@ -1,7 +1,7 @@
 package repl
 
 import (
-	"github.com/k20ku/epilog/server"
+	"github.com/k20ku/epilog/epilog/server"
 )
 
 // CommitLog is the local, durable log that the Raft layer replicates into.

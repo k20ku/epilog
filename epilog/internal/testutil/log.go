@@ -3,8 +3,8 @@ package testutil
 import (
 	"testing"
 
-	"github.com/k20ku/epilog/log/wal"
-	"github.com/k20ku/epilog/server"
+	"github.com/k20ku/epilog/epilog/log/wal"
+	"github.com/k20ku/epilog/epilog/server"
 	"github.com/stretchr/testify/require"
 )
 

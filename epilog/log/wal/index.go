@@ -127,7 +127,6 @@ func (i *index) Read(in int64) (out RelativeOffset, pos uint64, err error) {
 	}
 	if in == -1 {
 		out = RelativeOffset(entries - 1)
-		fmt.Printf("\ni.size / entWidth = %d\n", entries)
 	} else {
 		out = RelativeOffset(in)
 	}

@@ -6,8 +6,8 @@ import (
 	"log/slog"
 
 	"github.com/hashicorp/raft"
+	"github.com/k20ku/epilog/epilog/server"
 	api "github.com/k20ku/epilog/gen/go/log/v1"
-	"github.com/k20ku/epilog/server"
 )
 
 var _ server.CommitLog = (*RaftLog)(nil)

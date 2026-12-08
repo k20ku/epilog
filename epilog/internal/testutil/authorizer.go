@@ -3,9 +3,9 @@ package testutil
 import (
 	"testing"
 
-	"github.com/k20ku/epilog/auth"
-	"github.com/k20ku/epilog/internal/testdata"
-	"github.com/k20ku/epilog/server"
+	"github.com/k20ku/epilog/epilog/auth"
+	"github.com/k20ku/epilog/epilog/internal/testdata"
+	"github.com/k20ku/epilog/epilog/server"
 	"github.com/stretchr/testify/require"
 )
 

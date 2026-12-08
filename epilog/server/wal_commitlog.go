@@ -3,8 +3,8 @@ package server
 import (
 	"errors"
 
+	"github.com/k20ku/epilog/epilog/log/wal"
 	api "github.com/k20ku/epilog/gen/go/log/v1"
-	"github.com/k20ku/epilog/log/wal"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
