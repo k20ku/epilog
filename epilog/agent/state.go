@@ -1,9 +1,9 @@
 package agent
 
-type AgentState int
+type LocalState int
 
 const (
-	StateNew AgentState = iota
+	StateNew LocalState = iota
 	StateStarted
 	StateStopped
 )

@@ -3,10 +3,10 @@ package agent
 import (
 	"io"
 
-	"github.com/k20ku/epilog/epilog/discovery"
+	"github.com/k20ku/epilog/epilog/membership"
 )
 
 type AgentHandler interface {
-	discovery.Handler
+	membership.Handler
 	io.Closer
 }

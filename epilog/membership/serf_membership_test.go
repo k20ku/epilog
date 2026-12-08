@@ -1,4 +1,4 @@
-package discovery_test
+package membership_test
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/hashicorp/consul/sdk/v2/freeport"
 	"github.com/hashicorp/serf/serf"
-	. "github.com/k20ku/epilog/epilog/discovery"
+	. "github.com/k20ku/epilog/epilog/membership"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
