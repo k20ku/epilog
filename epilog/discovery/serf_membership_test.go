@@ -29,7 +29,7 @@ func TestSerfMembership(t *testing.T) {
 	}
 	leaderID := 0
 	for id := range n {
-		mconf := Config{
+		config := Config{
 			NodeName: fmt.Sprintf("node%d", id),
 			BindAddr: addrs[id],
 			Tags: map[string]string{
@@ -37,7 +37,7 @@ func TestSerfMembership(t *testing.T) {
 			},
 		}
 		if id != leaderID {
-			mconf.StartJoinAddrs = []string{
+			config.StartJoinAddrs = []string{
 				addrs[leaderID],
 			}
 		}
@@ -47,9 +47,9 @@ func TestSerfMembership(t *testing.T) {
 		if id == leaderID {
 			h = leaderHandler
 		}
-		m, err := NewSerfMembership(mconf, h, slog.Default().WithGroup("membership"))
-		require.NoErrorf(t, err, "new membership at %s failed", mconf.NodeName)
-		require.NoErrorf(t, m.Start(), "start membership at %s failed", mconf.NodeName)
+		m, err := NewSerfMembership(config, h, slog.Default().WithGroup("membership"))
+		require.NoErrorf(t, err, "new membership at %s failed", config.NodeName)
+		require.NoErrorf(t, m.Start(), "start membership at %s failed", config.NodeName)
 		t.Cleanup(func() { _ = m.Shutdown() })
 		memberships[id] = m
 	}

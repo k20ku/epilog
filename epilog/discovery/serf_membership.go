@@ -43,7 +43,7 @@ type SerfMembership struct {
 	closeOnce sync.Once
 }
 
-func NewSerfMembership(mconf Config, handler Handler, logger *slog.Logger) (*SerfMembership, error) {
+func NewSerfMembership(config Config, handler Handler, logger *slog.Logger) (*SerfMembership, error) {
 	var err error
 
 	if logger == nil {
@@ -51,37 +51,38 @@ func NewSerfMembership(mconf Config, handler Handler, logger *slog.Logger) (*Ser
 	}
 
 	// serf config
-	sconf := serf.DefaultConfig()
+	serfConfig := serf.DefaultConfig()
 
-	sconf.NodeName = mconf.NodeName
+	serfConfig.NodeName = config.NodeName
 
 	var addr *net.TCPAddr
-	addr, err = net.ResolveTCPAddr("tcp", mconf.BindAddr)
+	addr, err = net.ResolveTCPAddr("tcp", config.BindAddr)
 	if err != nil {
-		return nil, fmt.Errorf("resolve addr=%s: %w", mconf.BindAddr, err)
+		return nil, fmt.Errorf("resolve addr=%s: %w", config.BindAddr, err)
 	}
-	sconf.MemberlistConfig.BindAddr = addr.IP.String()
-	sconf.MemberlistConfig.BindPort = addr.Port
-	if mconf.LeavePropagateDelay < 200*time.Millisecond {
-		sconf.LeavePropagateDelay = 200 * time.Millisecond
+	serfConfig.MemberlistConfig.BindAddr = addr.IP.String()
+	serfConfig.MemberlistConfig.BindPort = addr.Port
+	if config.LeavePropagateDelay == 0 {
+		serfConfig.LeavePropagateDelay = 200 * time.Millisecond
+	} else {
+		serfConfig.LeavePropagateDelay = config.LeavePropagateDelay
 	}
-	sconf.LeavePropagateDelay = mconf.LeavePropagateDelay
 
-	tags := make(map[string]string, len(mconf.Tags))
-	for tag, val := range mconf.Tags {
+	tags := make(map[string]string, len(config.Tags))
+	for tag, val := range config.Tags {
 		tags[string(tag)] = val
 	}
-	sconf.Tags = tags
+	serfConfig.Tags = tags
 
 	events := make(chan serf.Event, 256)
-	sconf.EventCh = events
+	serfConfig.EventCh = events
 
-	sconf.Init()
+	serfConfig.Init()
 	done := make(chan struct{})
 
 	m := &SerfMembership{
-		Config:     mconf,
-		serfConfig: sconf,
+		Config:     config,
+		serfConfig: serfConfig,
 		handler:    handler,
 		logger:     logger,
 		events:     events,
