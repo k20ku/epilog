@@ -11,15 +11,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// RequestType represents multiple commands applied to the Raft's finite state-machine
-//
-//   - AppendRequest
-type RequestType uint8
-
-const (
-	AppendRequestType RequestType = iota
-)
-
 //
 //  - A fsm applies to the commands
 //  - A log store Raft stores the commands
@@ -27,7 +18,7 @@ const (
 //  - A snapshot store where Raft stores snapshot
 //  - A transport that Raft's connect with server's peers.
 
-type LogFSMSnapshotter interface {
+type FSMLog interface {
 	Append(*api.Record) (uint64, error)
 
 	// Reader returns a reader over the whole log in the snapshot format.
@@ -42,6 +33,7 @@ type LogFSMSnapshotter interface {
 	//   - Read errors are reported through the returned reader's Read.
 	//   - An empty log yields an empty reader (immediate io.EOF).
 	Reader() io.Reader
+
 	// Restore replaces the entire log with the snapshot read from r.
 	//
 	//   - r must be in the format produced by Reader. Restore reads r until
@@ -61,7 +53,7 @@ type LogFSMSnapshotter interface {
 var _ raft.FSM = (*LogFSM)(nil)
 
 type LogFSM struct {
-	snapshotter LogFSMSnapshotter
+	log FSMLog
 }
 
 // Apply is called once a raft.Log entry is committed by a majority of the cluster.
@@ -77,21 +69,19 @@ type LogFSM struct {
 //     returns gRPC *api.ProduceResponse if successful
 //     else error
 func (fsm *LogFSM) Apply(entry *raft.Log) interface{} {
-	data := entry.Data
-	// avoid panic in getting index
-	if len(data) == 0 {
-		return errors.New("fsm Apply: empty entry")
+	req, payload, err := DecodeCommand(entry.Data)
+	if err != nil {
+		return fmt.Errorf("fsm apply entry: %w", err)
 	}
-	reqType := RequestType(data[0])
-	switch reqType {
+	switch req {
 	case AppendRequestType:
-		return logAppendsBytes(fsm.snapshotter, data[1:])
+		return logAppendsBytes(fsm.log, payload)
 	default:
 		return nil
 	}
 }
 
-func logAppendsBytes(log LogFSMSnapshotter, b []byte) interface{} {
+func logAppendsBytes(log FSMLog, b []byte) interface{} {
 	var req api.ProduceRequest
 	err := proto.Unmarshal(b, &req)
 	if err != nil {
@@ -129,7 +119,7 @@ func logAppendsBytes(log LogFSMSnapshotter, b []byte) interface{} {
 // raft.FSMSnapshot.Persist will never be called. Raft will always call
 // raft.FSMSnapshot.Release however.
 func (fsm *LogFSM) Snapshot() (raft.FSMSnapshot, error) {
-	reader := fsm.snapshotter.Reader()
+	reader := fsm.log.Reader()
 	return &LogFSMSnapshot{reader: reader}, nil
 }
 
@@ -173,7 +163,7 @@ func (fsm *LogFSM) Restore(rc io.ReadCloser) error {
 	// raft also closes rc after Restore returns; closing here is redundant
 	// but harmless, and keeps Restore safe to call outside of raft.
 	defer func() { _ = rc.Close() }()
-	if err := fsm.snapshotter.Restore(rc); err != nil {
+	if err := fsm.log.Restore(rc); err != nil {
 		return fmt.Errorf("fsm restore log: %w", err)
 	}
 	return nil

@@ -1,8 +1,6 @@
 package repl
 
 import (
-	"io"
-
 	"github.com/k20ku/epilog/server"
 )
 
@@ -16,8 +14,5 @@ import (
 // satisfy the contract below, and the contract is what the FSM tests rely on.
 type CommitLog interface {
 	server.CommitLog
-
-	Reader() io.Reader
-
-	Restore(r io.Reader) error
+	FSMLog
 }

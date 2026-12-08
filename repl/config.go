@@ -1,17 +1,20 @@
 package repl
 
 import (
-	"github.com/hashicorp/raft"
+	"time"
 )
 
 type Config struct {
-	Raft struct {
-		raft.Config
-		Bootstrap bool
-	}
-	/*
-		Log struct {
-			InitialOffset uint64
-		}
-	*/
+	LocalID   string
+	Bootstrap bool
+	DataDir   string // used by DiskDeps only
+
+	ApplyTimeout       time.Duration
+	HeartbeatTimeout   time.Duration // zero means raft's default
+	ElectionTimeout    time.Duration
+	LeaderLeaseTimeout time.Duration
+	CommitTimeout      time.Duration
+	SnapshotThreshold  uint64
+	SnapshotInterval   time.Duration
+	TrailingLogs       uint64
 }

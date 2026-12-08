@@ -206,6 +206,7 @@ func (s *grpcServer) ConsumeStream(
 			record, err := s.CommitLog.Read(req.Offset)
 			if err != nil {
 				if _, ok := errors.AsType[ErrOffsetOutOfRange](err); ok {
+					// TODO: polling
 					continue
 				}
 				return err

@@ -65,3 +65,31 @@ func (e ErrPermissionDenied) GRPCStatus() *status.Status {
 	}
 	return std
 }
+
+type ErrNotLeader struct {
+	Leader string
+}
+
+func (e ErrNotLeader) Error() string {
+	if e.Leader == "" {
+		return "not the leader, and leader is unknown"
+	}
+	return fmt.Sprintf("not the leader, leader is %s", e.Leader)
+}
+
+func (e ErrNotLeader) GRPCStatus() *status.Status {
+	st := status.New(
+		codes.Unavailable,
+		e.Error(),
+	)
+	d := &errdetails.ErrorInfo{
+		Reason:   "NOT_LEADER",
+		Domain:   "epilog",
+		Metadata: map[string]string{"leader": e.Leader},
+	}
+	std, err := st.WithDetails(d)
+	if err != nil {
+		return st
+	}
+	return std
+}
