@@ -20,6 +20,15 @@ const (
 	AppendRequestType RequestType = iota
 )
 
+func (t RequestType) String() string {
+	switch t {
+	case AppendRequestType:
+		return "append-request"
+	default:
+		panic(fmt.Sprintf("unknown request type: %d", t))
+	}
+}
+
 func EncodeCommand(t RequestType, msg proto.Message) ([]byte, error) {
 	b, err := proto.Marshal(msg)
 	if err != nil {
