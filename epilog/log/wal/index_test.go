@@ -11,8 +11,8 @@ func TestIndex(t *testing.T) {
 	f, err := tempFile(t, "index_test*.index")
 	require.NoError(t, err, "failed to temp dir")
 
-	c := Config{}
-	c.Segment.MaxIndexBytes = 1024
+	c := SegmentConfig{}
+	c.MaxIndexBytes = 1024
 	idx, err := newIndex(f, c)
 	require.NoError(t, err, "failed to newIndex")
 

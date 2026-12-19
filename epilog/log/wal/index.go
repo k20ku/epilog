@@ -50,7 +50,7 @@ type index struct {
 
 // creates the index of the given file.
 // TODO: windows or darwin compatibility of mmap
-func newIndex(f *os.File, c Config) (*index, error) {
+func newIndex(f *os.File, c SegmentConfig) (*index, error) {
 	idx := &index{
 		file: f,
 	}
@@ -59,7 +59,7 @@ func newIndex(f *os.File, c Config) (*index, error) {
 		return nil, fmt.Errorf("init index failed to get file info: %w", err)
 	}
 	idx.size = uint64(fi.Size())
-	maxIndexBytes := c.Segment.MaxIndexBytes
+	maxIndexBytes := c.MaxIndexBytes
 	if err = f.Truncate(int64(maxIndexBytes)); err != nil {
 		return nil, fmt.Errorf("Truncate failed: %w", err)
 	}

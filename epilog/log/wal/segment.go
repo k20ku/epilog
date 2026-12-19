@@ -18,11 +18,11 @@ var errSegmentMaxed = errors.New("segment is maxed")
 // When Log appends a record to the active segment, the segment write the data to its store
 // and a new entry in the index.
 type segment struct {
+	config     SegmentConfig
 	store      *store
 	index      *index
 	baseOffset uint64
 	nextOffset uint64 // prepare for the next appended record under
-	config     Config
 	dir        string
 }
 
@@ -47,7 +47,7 @@ func (s *segment) LastIndex() (*indexEntry, error) {
 // such as when the current active segment hits its max size.
 //   - If the index has no entry, the next record appended to the segment is the first record and its offset is segment's base offset.
 //   - If the index has at least one entry, the next record appended under and its offset is at the end of the segment.
-func newSegment(dir string, baseOffset uint64, cfg Config) (*segment, error) {
+func newSegment(dir string, baseOffset uint64, cfg SegmentConfig) (*segment, error) {
 	s := &segment{
 		baseOffset: baseOffset,
 		config:     cfg,
@@ -207,7 +207,7 @@ func (s *segment) Read(off uint64) (*api.Record, error) {
 // validate if the segment has reached its max size, or writing too much to the store or index
 func (s *segment) IsMaxed() bool {
 	return s.index.IsFull() ||
-		s.store.size >= s.config.Segment.MaxStoreBytes
+		s.store.size >= s.config.MaxStoreBytes
 }
 
 func (s *segment) Remove() error {
@@ -248,7 +248,7 @@ func (s *segment) Sync() error {
 // such as when the current active segment hits its max size.
 //   - If the index has no entry, the next record appended to the segment is the first record and its offset is segment's base offset.
 //   - If the index has at least one entry, the next record appended under and its offset is at the end of the segment.
-func newSegmentChecked(dir string, baseOffset uint64, cfg Config) (*segment, error) {
+func newSegmentChecked(dir string, baseOffset uint64, cfg SegmentConfig) (*segment, error) {
 	s := &segment{
 		baseOffset: baseOffset,
 		config:     cfg,

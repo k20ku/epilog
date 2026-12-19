@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -16,13 +17,13 @@ import (
 )
 
 type Log struct {
-	mu sync.RWMutex // Readers > Writers
+	Config
 
-	Dir    string
-	Config Config
+	Dir string
 
-	activeSegment *segment   // the active segment to append writes to
-	segments      []*segment // all segments orderd in ascending order based upon their baseOffsets.
+	mu            sync.RWMutex // Readers > Writers
+	activeSegment *segment     // the active segment to append writes to
+	segments      []*segment   // all segments orderd in ascending order based upon their baseOffsets.
 }
 
 // NewLog returns the new log with the given config.
@@ -35,6 +36,7 @@ type Log struct {
 //   - Or bootstraps the initial segment if there is no stored segment on the disk.
 func NewLog(dir string, c Config) (*Log, error) {
 	// mut config is done safely thanks to the call-by-value
+	dir = filepath.Clean(dir)
 	if c.Segment.MaxStoreBytes == 0 {
 		c.Segment.MaxStoreBytes = 1024
 	}
@@ -112,11 +114,21 @@ func loadBaseOffsets(dir string) ([]uint64, error) {
 	return baseOffsets, nil
 }
 
+func loadSegments(dir string, baseOffset uint64, config SegmentConfig) ([]*segment, error) {
+	baseOffsets, err := loadBaseOffsets(dir)
+	if err != nil {
+		return nil, err
+	}
+	segments := make([]*segment, 0, len(baseOffsets))
+	_ = segments
+	panic("in inplemantation")
+}
+
 func (l *Log) buildSegments(baseOffsets []uint64) error {
 	// log appends the new segment for each baseOffset
 	for i, baseOffset := range baseOffsets {
 		if i < len(baseOffsets)-1 {
-			s, err := newSegment(l.Dir, baseOffset, l.Config)
+			s, err := newSegment(l.Dir, baseOffset, l.Config.Segment)
 			if err != nil {
 				return fmt.Errorf("log building intermediate segment: %w", err)
 			}
@@ -136,7 +148,7 @@ func (l *Log) buildSegments(baseOffsets []uint64) error {
 // this is not opened method
 // The caller MUST hold ths lock of this Log
 func (l *Log) appendSegment(baseOffset uint64) error {
-	s, err := newSegmentChecked(l.Dir, baseOffset, l.Config)
+	s, err := newSegmentChecked(l.Dir, baseOffset, l.Config.Segment)
 	if err != nil {
 		return fmt.Errorf(
 			"log failed to new segment (baseOffset: %d): %w",

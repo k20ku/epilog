@@ -18,6 +18,11 @@ import (
 //  - A snapshot store where Raft stores snapshot
 //  - A transport that Raft's connect with server's peers.
 
+// ErrUnrecoverable is returned (wrapped) by FSMLog.Restore when the
+// operation has passed its point of no return and the instance is left in
+// an unusable state. Retrying on the same instance will not help.
+var ErrUnrecoverable = errors.New("fsmlog: instance unrecoverable")
+
 type FSMLog interface {
 	Append(*api.Record) (uint64, error)
 

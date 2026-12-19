@@ -28,11 +28,7 @@ func openSegmentWithFiles(t *testing.T, storeBytes, indexBytes []byte) (*segment
 		MaxIndexBytes: 1024,
 		InitialOffset: base,
 	}
-	c := Config{
-		Segment: segConfig,
-	}
-
-	s, err := newSegmentChecked(dir, base, c)
+	s, err := newSegmentChecked(dir, base, segConfig)
 	if err != nil {
 		return nil, err
 	}

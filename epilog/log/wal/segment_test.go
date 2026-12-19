@@ -13,14 +13,14 @@ func TestSegment(t *testing.T) {
 
 	want := &api.Record{Value: []byte("Hello World")}
 
-	c := Config{}
-	c.Segment.MaxStoreBytes = 1024
-	c.Segment.MaxIndexBytes = entWidth * 3
+	segConfig := SegmentConfig{}
+	segConfig.MaxStoreBytes = 1024
+	segConfig.MaxIndexBytes = entWidth * 3
 
 	baseOffset := uint64(16)
-	s, err := newSegment(dir, baseOffset, c)
+	s, err := newSegment(dir, baseOffset, segConfig)
 	require.NoErrorf(t, err,
-		"failed newSegment(%s, %d, %#v)", dir, baseOffset, c,
+		"failed newSegment(%s, %d, %#v)", dir, baseOffset, segConfig,
 	)
 	require.Equal(t, baseOffset, s.nextOffset)
 	require.False(t, s.IsMaxed())
@@ -41,10 +41,10 @@ func TestSegment(t *testing.T) {
 	// maxed index
 	require.True(t, s.IsMaxed())
 
-	c.Segment.MaxStoreBytes = uint64(len(want.Value) * 3)
-	c.Segment.MaxIndexBytes = 1024
+	segConfig.MaxStoreBytes = uint64(len(want.Value) * 3)
+	segConfig.MaxIndexBytes = 1024
 
-	s, err = newSegment(dir, baseOffset, c)
+	s, err = newSegment(dir, baseOffset, segConfig)
 	require.NoErrorf(t, err, "failed to second new session: %v", err)
 	// maxed store
 	// TODO: 二回目のnewSegmentがnilになる
@@ -53,7 +53,7 @@ func TestSegment(t *testing.T) {
 
 	err = s.Remove()
 	require.NoError(t, err, "second session remove failed")
-	s, err = newSegment(dir, baseOffset, c)
+	s, err = newSegment(dir, baseOffset, segConfig)
 	require.NoError(t, err)
 	require.False(t, s.IsMaxed())
 }
@@ -61,9 +61,9 @@ func TestSegment(t *testing.T) {
 func TestRebuildIndex(t *testing.T) {
 	dir := t.TempDir()
 	record := &api.Record{Value: []byte("hello")}
-	c := Config{}
-	c.Segment.MaxIndexBytes = 5 * entWidth
-	c.Segment.MaxStoreBytes = 1024
+	c := SegmentConfig{}
+	c.MaxIndexBytes = 5 * entWidth
+	c.MaxStoreBytes = 1024
 	baseOffset := uint64(0)
 	s, err := newSegment(dir, baseOffset, c)
 	require.NoError(t, err)
