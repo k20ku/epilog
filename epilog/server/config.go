@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 
 	api "github.com/k20ku/epilog/gen/go/log/v1"
@@ -20,11 +21,11 @@ type Config struct {
 
 type CommitLog interface {
 	// returns record offset
-	Append(*api.Record) (offset uint64, err error)
+	Append(context.Context, *api.Record) (offset uint64, err error)
 	// read offset
 	// Read returns ErrOffsetOutOfRange error if corresponding record not found,
 	// else returns non-nil error if commit log has an internal error.
-	Read(off uint64) (*api.Record, error)
+	Read(ctx context.Context, off uint64) (*api.Record, error)
 }
 
 type Authorizer interface {

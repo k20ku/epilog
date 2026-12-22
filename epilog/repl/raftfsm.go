@@ -24,7 +24,7 @@ import (
 var ErrUnrecoverable = errors.New("fsmlog: instance unrecoverable")
 
 type FSMLog interface {
-	Append(*api.Record) (uint64, error)
+	ApplyAppend(*api.Record) (uint64, error)
 
 	// Reader returns a reader over the whole log in the snapshot format.
 	//
@@ -93,7 +93,7 @@ func logAppendsBytes(log FSMLog, b []byte) interface{} {
 		return fmt.Errorf("fsm marchal request: %w", err)
 	}
 
-	offset, err := log.Append(req.Record)
+	offset, err := log.ApplyAppend(req.Record)
 	if err != nil {
 		return fmt.Errorf("fsm append to log: %w", err)
 	}

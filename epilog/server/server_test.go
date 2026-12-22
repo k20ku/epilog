@@ -60,7 +60,7 @@ func clientSetupTest(t *testing.T, fn func(*Config)) (
 	dir := t.TempDir()
 	wlog, err := wal.NewLog(dir, wal.NewConfig())
 	require.NoErrorf(t, err, "new log at %d", dir)
-	clog := NewWalCommitLog(wlog)
+	clog := NewWalCommitLog(wlog, logger)
 
 	// ---- ACL authorizer ----
 	authorizer, err := auth.New(testdata.ACLModelFile, testdata.ACLPolicyFile)

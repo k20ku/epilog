@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -27,13 +28,12 @@ func NewRaftLog(
 	trans raft.Transport,
 	logger *slog.Logger,
 ) (*RaftLog, error) {
+	logger = logger.With(slog.String("compoment", "repl"))
 	fsm := &LogFSM{log: clog}
-	raftConfig := raft.DefaultConfig()
-	rft, err := raft.NewRaft(raftConfig, fsm, logs, stable, snaps, trans)
+	node, err := NewRaftNode(config.Raft, fsm, logs, stable, snaps, trans, logger)
 	if err != nil {
 		return nil, fmt.Errorf("new raft log: %w", err)
 	}
-	node := &RaftNode{raft: rft}
 	return &RaftLog{config: config, node: node}, nil
 }
 
@@ -42,17 +42,18 @@ func NewRaftLog(
 // already acknowledged can be reported as ErrOffsetOutOfRange here.
 // Callers that tail the log should treat that error as "not yet" and retry.
 // Read implements [server.CommitLog].
-func (rl *RaftLog) Read(off uint64) (*api.Record, error) {
-	return rl.clog.Read(off)
+func (rl *RaftLog) Read(ctx context.Context, off uint64) (*api.Record, error) {
+	return rl.clog.Read(ctx, off)
 }
 
-func (rl *RaftLog) Append(record *api.Record) (uint64, error) {
+// Append implements [server.CommitLog].
+func (rl *RaftLog) Append(ctx context.Context, record *api.Record) (uint64, error) {
 	cmd, err := EncodeCommand(AppendRequestType, record)
 	if err != nil {
 		return 0, fmt.Errorf("raft log append: %w", err)
 	}
 
-	res, err := rl.node.Apply(cmd, rl.config.ApplyTimeout)
+	res, err := rl.node.Apply(cmd)
 	if err != nil {
 		return 0, rl.toServer(err)
 	}

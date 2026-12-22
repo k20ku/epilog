@@ -33,7 +33,7 @@ func NewGRPCServer(config *Config, ops ...grpc.ServerOption) (
 	error,
 ) {
 	// logging
-	logger := config.Logger
+	logger := config.Logger.With(slog.String("component", "server"))
 	opts := []logging.Option{
 		logging.WithDurationField(
 			logging.DurationToDurationField,
@@ -130,7 +130,7 @@ func (s *grpcServer) Produce(ctx context.Context, req *api.ProduceRequest) (
 	); err != nil {
 		return nil, err
 	}
-	offset, err := s.CommitLog.Append(req.Record)
+	offset, err := s.CommitLog.Append(ctx, req.Record)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (s *grpcServer) Consume(ctx context.Context, req *api.ConsumeRequest) (
 	); err != nil {
 		return nil, err
 	}
-	record, err := s.CommitLog.Read(req.Offset)
+	record, err := s.CommitLog.Read(ctx, req.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (s *grpcServer) ProduceStream(stream api.LogService_ProduceStreamServer) er
 			return status.Errorf(codes.Internal, "failed to receive record")
 		}
 
-		offset, err := s.CommitLog.Append(req.Record)
+		offset, err := s.CommitLog.Append(stream.Context(), req.Record)
 		if err != nil {
 			return err
 		}
@@ -203,7 +203,7 @@ func (s *grpcServer) ConsumeStream(
 		case <-stream.Context().Done():
 			return nil
 		default:
-			record, err := s.CommitLog.Read(req.Offset)
+			record, err := s.CommitLog.Read(stream.Context(), req.Offset)
 			if err != nil {
 				if _, ok := errors.AsType[ErrOffsetOutOfRange](err); ok {
 					// TODO: polling

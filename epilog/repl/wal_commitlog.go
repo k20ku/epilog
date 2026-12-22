@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -16,40 +17,42 @@ var _ CommitLog = (*walLog)(nil)
 // unrecoverable error to the one defined by the fsmlog contract, so
 // that neither package has to import the other.
 type walLog struct {
-	commitlog server.CommitLog
-	wallog    *wal.Log
+	wlog *wal.Log
 }
 
-func NewWalLog(dir string, config wal.Config) (CommitLog, error) {
+// Close implements [CommitLog].
+func (w *walLog) Close() error {
+	return w.wlog.Close()
+}
+
+// ApplyAppend implements [CommitLog].
+func (w *walLog) ApplyAppend(record *logv1.Record) (uint64, error) {
+	panic("unimplemented")
+}
+
+func NewWalCommitLogLog(dir string, config wal.Config) (CommitLog, error) {
 	wallog, err := wal.NewLog(dir, config)
 	if err != nil {
 		return nil, err
 	}
-	commitlog := server.NewWalCommitLog(wallog)
 	return &walLog{
-		commitlog: commitlog,
-		wallog:    wallog,
+		wlog: wallog,
 	}, nil
 }
 
-// Append implements [CommitLog].
-func (w *walLog) Append(record *logv1.Record) (offset uint64, err error) {
-	return w.commitlog.Append(record)
-}
-
 // Read implements [CommitLog].
-func (w *walLog) Read(off uint64) (*logv1.Record, error) {
-	return w.commitlog.Read(off)
+func (w *walLog) Read(ctx context.Context, off uint64) (*logv1.Record, error) {
+	return server.WalCommitLogRead(ctx, w.wlog, off, nil)
 }
 
 // Reader implements [CommitLog].
 func (w *walLog) Reader() io.Reader {
-	return w.wallog.Reader()
+	return w.wlog.Reader()
 }
 
 // Read implements [CommitLog].
-func (w walLog) Restore(r io.Reader) error {
-	err := w.wallog.Restore(r)
+func (w *walLog) Restore(r io.Reader) error {
+	err := w.wlog.Restore(r)
 	if errors.Is(err, wal.ErrInstanceUnrecoverable) {
 		return fmt.Errorf("%w: %w", ErrUnrecoverable, err)
 	}
