@@ -85,6 +85,30 @@ func (l *Log) reopen(cause error) error {
 	panic("unimplemented")
 }
 
-func (l *Log) buildSnapshotLog(r io.Reader, tmpDir string) error {
+func (l *Log) buildSnapshotLog(r io.Reader, tmpDir string) (err error) {
+	// Upper bound for a single record. Guards against a corrupted length
+	// prefix causing unbounded memory allocation.
+	maxRecordSize := int64(l.Segment.MaxStoreBytes)
+	_ = maxRecordSize
+	//		if size > maxRecordSize {
+	//			return fmt.Errorf("log restore: record size %d exceeds limit %d", size, maxRecordSize)
+	//		}
+
+	var nl *Log
+	defer func() {
+		if err != nil && nl != nil {
+			_ = nl.Close()
+		}
+	}()
+
+	sizeBuf := make([]byte, lenWidth)
+	for {
+		if _, rerr := io.ReadFull(r, sizeBuf); rerr == io.EOF {
+			break
+		} else if rerr != nil {
+			return fmt.
+		}
+
+	}
 	panic("unimplemented")
 }
